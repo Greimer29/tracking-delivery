@@ -279,3 +279,19 @@ Legacy movido a `_legacy_backup/api_commands/` y eliminado de `api/commands/`:
 - `npm run typecheck` en `api`: OK
 - `npm run build` en `api`: OK
 - `npm run build` en `web`: OK
+
+## 2026-05-03 17:16 (UTC-4) - Cierre de ejecución técnica
+
+Resumen de estado por fase:
+
+- Fase 0: completada con excepción aprobada para Railway antiguo de pruebas.
+- Fase 1: documentada en `_legacy_backup/data_diff_report.md` para Railway nuevo (inicialización en limpio).
+- Fase 2: frontend orientado a Railway (`web/.env.example`) y configuraciones locales ajustadas.
+- Fase 3: bridge operativo implementado (`bridge:run`) y endpoint interno corporativo creado.
+- Fase 4: documentación actualizada (`README.md`, `ARCHITECTURE.md`, `MIGRATION_REPORT.md`).
+
+Pendientes operativos fuera de este repositorio:
+
+- Provisionar MySQL y API del Railway nuevo.
+- Configurar credenciales finales (`CORP_BRIDGE_API_KEY`, `BRIDGE_RAILWAY_API_KEY`, `MYSQL_TRACKING_*`).
+- Ejecutar validación end-to-end en entorno real.
