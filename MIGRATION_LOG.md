@@ -279,6 +279,7 @@ Legacy movido a `_legacy_backup/api_commands/` y eliminado de `api/commands/`:
 - `npm run typecheck` en `api`: OK
 - `npm run build` en `api`: OK
 - `npm run build` en `web`: OK
+- `npm test` en `api`: OK (8/8)
 
 ## 2026-05-03 17:16 (UTC-4) - Cierre de ejecución técnica
 
@@ -295,3 +296,10 @@ Pendientes operativos fuera de este repositorio:
 - Provisionar MySQL y API del Railway nuevo.
 - Configurar credenciales finales (`CORP_BRIDGE_API_KEY`, `BRIDGE_RAILWAY_API_KEY`, `MYSQL_TRACKING_*`).
 - Ejecutar validación end-to-end en entorno real.
+
+## 2026-05-03 17:21 (UTC-4) - Estado de Git remoto API
+
+- Repositorio `api`:
+  - rama `refactor/single-source-of-truth` creada y push exitoso a `origin`.
+  - URL sugerida por GitHub para PR:
+    - `https://github.com/Greimer29/lobo-go-api/pull/new/refactor/single-source-of-truth`
