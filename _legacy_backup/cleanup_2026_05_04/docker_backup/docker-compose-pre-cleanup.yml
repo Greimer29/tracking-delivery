@@ -1,0 +1,118 @@
+# Stack local: MySQL (tracking) + API (Adonis) + Web (Nginx + React).
+# Uso:
+#   docker compose build
+#   docker compose up -d
+# Migraciones (primera vez o si falló el arranque): en producción Ace pide --force
+#   docker compose run --rm api node build/ace.js migration:run --force
+# Usuario demo (tras migraciones): docker compose run --rm api node build/ace.js db:seed --files database/seeders/demo_user_seeder
+# Con el stack por defecto, el contenedor api ejecuta migraciones al iniciar y el seed demo si RUN_DEMO_SEED_ON_BOOT=true.
+# El servicio `bridge` ejecuta `bridge:run` (SQL Server -> Railway API).
+# Panel: http://IP_DE_TU_PC:8080  |  API directo: http://IP_DE_TU_PC:3333
+#
+# SQL Server en el host: deja SQLSERVER_HOST=host.docker.internal en api/.env o usa el bloque
+# `environment` de abajo. En Linux puede hacer falta extra_hosts (ya incluido en `api`).
+
+services:
+  mysql:
+    image: mysql:8
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: tracking_db
+      MYSQL_USER: tracking_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-local}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3333:3333"
+      - "3334:3334"
+    env_file:
+      - api/.env
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3333"
+      NODE_ENV: production
+      RUN_MIGRATIONS_ON_BOOT: "true"
+      RUN_DEMO_SEED_ON_BOOT: "true"
+      MYSQL_TRACKING_HOST: mysql
+      MYSQL_TRACKING_PORT: 3306
+      MYSQL_TRACKING_DATABASE: tracking_db
+      MYSQL_TRACKING_USER: tracking_user
+      MYSQL_TRACKING_PASSWORD: ${MYSQL_PASSWORD:-local}
+      CORS_ALLOW_LAN: "true"
+      # Dentro del contenedor, 127.0.0.1 NO es tu PC: SQL Server en el mismo equipo que Docker Desktop → host del SO.
+      SQLSERVER_HOST: host.docker.internal
+      # Tablas corporativas (A2): fijas aquí para no depender de caché de imagen antigua ni .env desactualizado.
+      SQLSERVER_SCHEMA: dbo
+      SQLSERVER_TABLE_SADEV: SADEV
+      SQLSERVER_TABLE_SAFACT: SAFACT
+      SQLSERVER_TABLE_SAITEMFACT: SAITEMFAC
+      # Resto de SQLSERVER_* (usuario, clave, base, puerto, encrypt) sale de api/.env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      # Mismo PC que Docker: el contenedor no resuelve el nombre NetBIOS del PC; esto apunta BASS al host (SQL en 1433).
+      # Si SQL Server está en OTRO servidor de red, quita la línea de BASS y en api/.env usa la IP fija de ese servidor.
+      - "BASS:host-gateway"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # Worker bridge ETL: lee SQL Server corporativo y hace push a Railway.
+  bridge:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    command: ["node", "build/ace.js", "bridge:run"]
+    env_file:
+      - api/.env
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3333"
+      NODE_ENV: production
+      MYSQL_TRACKING_HOST: mysql
+      MYSQL_TRACKING_PORT: 3306
+      MYSQL_TRACKING_DATABASE: tracking_db
+      MYSQL_TRACKING_USER: tracking_user
+      MYSQL_TRACKING_PASSWORD: ${MYSQL_PASSWORD:-local}
+      SQLSERVER_HOST: host.docker.internal
+      SQLSERVER_SCHEMA: dbo
+      SQLSERVER_TABLE_SADEV: SADEV
+      SQLSERVER_TABLE_SAFACT: SAFACT
+      SQLSERVER_TABLE_SAITEMFAC: SAITEMFAC
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "BASS:host-gateway"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      api:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        VITE_API_BASE_URL: ""
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  mysql_data:

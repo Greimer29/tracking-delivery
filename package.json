@@ -5,9 +5,7 @@
   "description": "Monorepo base for tracking delivery platform",
   "workspaces": [
     "api",
-    "web",
-    "mobile",
-    "integrator"
+    "web"
   ],
   "scripts": {
     "bootstrap": "npm run bootstrap:api && npm run bootstrap:web && npm run bootstrap:mobile",
