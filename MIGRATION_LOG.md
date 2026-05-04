@@ -749,3 +749,21 @@ Cambios aplicados:
 - TAREA 14:
   - `npm run build`: OK.
   - `npm test`: OK (5/5).
+
+## Cierre del cleanup del monorepo (decisión: solo local)
+
+**Fecha / timestamp:** 2026-05-04 (cierre operativo, hora local del equipo).
+
+**Decisión del usuario:** mantener `tracking-delivery` (raíz del monorepo) **sin** remote en GitHub y **sin** flujo de respaldos automático vinculado a este cierre; la decisión queda registrada como informada en la conversación del proyecto.
+
+**Estado final:**
+
+- Rama **`main`** local creada/apuntando a los commits del cleanup (`chore/cleanup-monorepo-environment`).
+- Rama **`chore/cleanup-monorepo-environment`** se conserva como histórico de la misma línea de commits.
+- `_legacy_backup/cleanup_2026_05_04/` contiene copias de artefactos movidos durante el cleanup (carpeta ignorada por `.gitignore` para no commitear backups).
+
+**Recordatorio para el futuro:**
+
+- Cambios en la raíz del monorepo (`docker-compose.yml`, `package.json`, `.gitignore`, documentación raíz) viven **solo en este clon** mientras no se configure remoto u otro medio de sincronización.
+- Los repos desplegables separados (p. ej. API en GitHub → Railway) siguen su propio flujo con remote.
+- El árbol `web/` dentro del monorepo puede no tener el mismo trazado git que un repo frontend independiente; conviene no asumir que todo lo bajo `web/` está versionado en el mismo índice que la raíz.
