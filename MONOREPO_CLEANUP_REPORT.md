@@ -1,7 +1,7 @@
 # Monorepo cleanup — 2026-05-04
 
 Rama: `chore/cleanup-monorepo-environment`  
-Alcance: configuración, compose, backups; **sin** cambios aún en `web/.env`, `web/.env.production`, `web/.env.example` ni `web/vite.config.js` (pendiente de aprobación tras tabla de variables TAREA C).
+Alcance: compose, workspaces, backups, `web/.env*`, `vite.config.js`, scripts raíz (ver secciones finales).
 
 ## 1. Eliminado / movido a backup
 
@@ -32,20 +32,11 @@ Alcance: configuración, compose, backups; **sin** cambios aún en `web/.env`, `
 
 **Extra (no estaba en la lista original):** `VITE_API_LOGS` se usa en `web/src/lib/api.js`. No aparece en `web/.env` actual; opcional documentar en `.env.example`.
 
-## 4. TAREA F — Scripts `package.json` raíz (propuesta; **no aplicada** en este commit)
+## 4. TAREA F — Scripts `package.json` raíz (**aplicada** — ver §8)
 
-| Script actual | Propuesta |
-|-----------------|-----------|
-| `up`, `down` | Mantener; añadir `logs`: `docker compose logs -f bridge` |
-| `dev:web` | Cambiar a `npm --workspace web run dev` o `cd web && npm run dev` según preferencia |
-| `bootstrap:*`, `bootstrap:mobile` | Eliminar o acotar sin mobile |
-| `dev`, `dev:ui`, `dev:api`, `dev:bridge` | Revisar: stack ya no es api+mysql local por defecto |
-| `dev:mobile`, `dev:integrator` | Eliminar |
-| `docker:db:migrate`, `docker:db:seed` | Eliminar (sin servicio `api` en compose raíz) |
-| `dev:docker:*` | Eliminar (compose dev movido a backup) |
-| `test:api` | Añadir: `npm --workspace api run test` (existe `test` en `api/package.json`) |
+Resumen de decisiones: sin `dev` / `dev:ui`; sin mobile/integrator; sin `docker:db:*` ni `dev:docker:*`; añadidos `logs`, `test:api`; se mantienen `dev:api`, `dev:bridge`, `dev:web`.
 
-**Confirmación del usuario requerida** antes de editar la sección `scripts`.
+Backup antes de TAREA F: `_legacy_backup/cleanup_2026_05_04/package_json_pre_task_f.json`.
 
 ## 5. `api/.env` (TAREA K)
 
@@ -70,10 +61,47 @@ Ver salida completa en terminal (éxito, imagen `tracking-delivery-bridge:latest
 
 Ejecutado; contenedores del proyecto eliminados.
 
-## 7. Pendientes
+## 7. Pendientes (histórico)
 
-- Aprobar tabla TAREA C → aplicar **TAREA I** (`.env` web) e **TAREA J** (`vite.config.js`).
-- Aprobar **TAREA F** → actualizar scripts en `package.json` raíz.
-- `git push` cuando el usuario ordene.
-- Tras Entregable B: opcional servicio `web` en `docker-compose.yml`.
-- Volver a levantar solo `bridge` cuando la red/SQL Server corporativo estén accibles desde Docker; si persisten `AggregateError`, revisar firewall, `host.docker.internal` y credenciales en `api/.env`.
+- Tareas I/J y F quedaron aplicadas en repo (véase commits y §8).
+
+---
+
+## 8. Cierre — scripts antes/después, commits, pendientes
+
+### 8.1 Tabla scripts `package.json` raíz
+
+| Script | Antes (pre–TAREA F) | Después (aprobadas) |
+|--------|----------------------|---------------------|
+| `bootstrap` | incluía `bootstrap:mobile` | solo `bootstrap:api` + `bootstrap:web` |
+| `bootstrap:mobile` | existía | **eliminado** |
+| `dev`, `dev:ui` | existían (concurrently + wait-on) | **eliminados** |
+| `up`, `down` | igual | igual |
+| `logs` | no existía | `docker compose logs -f bridge` |
+| `docker:db:migrate`, `docker:db:seed` | existían | **eliminados** |
+| `dev:api`, `dev:web`, `dev:bridge` | existían | **mantenidos** |
+| `dev:mobile`, `dev:integrator` | existían | **eliminados** |
+| `dev:docker:*` | existían | **eliminados** |
+| `test:api` | no existía | `npm --workspace api run test` |
+| `build:*`, `open:web:android`, `lint`, `docker:api`, `docker:web` | existían | **mantenidos** |
+
+### 8.2 Commits de esta limpieza (orden reciente)
+
+Último commit de esta tarea: ver `git log -1 --oneline` (mensaje: `chore: limpiar scripts del package.json (eliminar referencias a mobile, integrator, docker dev)`).
+
+Ejemplo de historial reciente a partir del merge de limpieza:
+
+```
+git log --oneline -5
+```
+
+### 8.3 Pendientes
+
+1. **Push** al remoto cuando el usuario lo indique.
+2. **Bridge en Docker:** diagnosticar `AggregateError` / `internalConnectMultiple` en logs del servicio `bridge` (no tratado en esta limpieza).
+3. **Entregable B:** cuando corresponda, añadir servicio `web` al `docker-compose.yml` raíz.
+
+### 8.4 Verificación TAREA F
+
+- `npm run` lista los 17 scripts del set aprobado.
+- `npm run logs --dry-run`: en npm actual **no** evita ejecutar el script; la comprobación segura del valor es `npm pkg get scripts.logs` → `"docker compose logs -f bridge"`.
