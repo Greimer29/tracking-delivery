@@ -1,0 +1,23 @@
+node_modules/
+dist/
+build/
+.env
+.env.*
+!.env.example
+.DS_Store
+coverage/
+tmp/
+*.log
+.expo/
+.idea/
+.vscode/
+
+# Backups temporales del proceso de refactor/cleanup
+_legacy_backup/
+
+# Backups del bridge ETL
+_bridge_queue/
+
+# Logs locales
+storage/logs/
+
