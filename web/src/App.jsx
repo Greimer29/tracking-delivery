@@ -9,6 +9,7 @@ import {
   Routes,
   useLocation,
   useNavigate,
+  useParams,
 } from 'react-router-dom'
 import DriverShiftModal from './components/DriverShiftModal.jsx'
 import FleetLoadSkeleton from './components/FleetLoadSkeleton.jsx'
@@ -82,6 +83,13 @@ function RequireAdmin({ children }) {
     return <Navigate to="/pedidos" replace />
   }
   return children
+}
+
+/** Redirige la ruta legacy /admin/warehouses/:id/edit → /depositos/:id */
+function LegacyWarehouseEditRedirect() {
+  const { id } = useParams()
+  if (!id) return <Navigate to="/depositos" replace />
+  return <Navigate to={`/depositos/${encodeURIComponent(id)}`} replace />
 }
 
 function Layout({ children }) {
@@ -256,7 +264,7 @@ function Layout({ children }) {
               Mapa
             </NavLink>
             {isAdmin ? (
-              <NavLink to="/admin/warehouses" className={sidebarNavClass} onClick={() => setSidebarOpen(false)}>
+              <NavLink to="/depositos" className={sidebarNavClass} onClick={() => setSidebarOpen(false)}>
                 Depósitos
               </NavLink>
             ) : null}
@@ -313,7 +321,7 @@ export default function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/configuracion" element={<SettingsPage />} />
           <Route
-            path="/admin/warehouses"
+            path="/depositos"
             element={
               <RequireAdmin>
                 <WarehousesPage />
@@ -321,7 +329,7 @@ export default function App() {
             }
           />
           <Route
-            path="/admin/warehouses/new"
+            path="/depositos/nuevo"
             element={
               <RequireAdmin>
                 <WarehouseFormPage />
@@ -329,13 +337,16 @@ export default function App() {
             }
           />
           <Route
-            path="/admin/warehouses/:id/edit"
+            path="/depositos/:id"
             element={
               <RequireAdmin>
                 <WarehouseFormPage />
               </RequireAdmin>
             }
           />
+          <Route path="/admin/warehouses" element={<Navigate to="/depositos" replace />} />
+          <Route path="/admin/warehouses/new" element={<Navigate to="/depositos/nuevo" replace />} />
+          <Route path="/admin/warehouses/:id/edit" element={<LegacyWarehouseEditRedirect />} />
           <Route
             path="/usuarios"
             element={
@@ -349,7 +360,6 @@ export default function App() {
         <Route path="/dashboard" element={<Navigate to="/pedidos" replace />} />
         <Route path="/fleet" element={<Navigate to="/vehiculos" replace />} />
         <Route path="/admin/users" element={<Navigate to="/usuarios" replace />} />
-        <Route path="/depositos" element={<Navigate to="/admin/warehouses" replace />} />
 
         <Route path="/" element={<Navigate to="/pedidos" replace />} />
         <Route path="*" element={<Navigate to="/pedidos" replace />} />
