@@ -16,6 +16,7 @@ import FleetLoadSkeleton from './components/FleetLoadSkeleton.jsx'
 import PedidosPageSkeleton from './components/PedidosPageSkeleton.jsx'
 import { DriverShiftProvider, useDriverShift } from './context/DriverShiftContext.jsx'
 import { clearToken, getCurrentUser, getToken } from './lib/api'
+import { stopDriverLocationTracking } from './lib/driverLocationTracking.js'
 import LoginPage from './pages/LoginPage.jsx'
 import SignupPage from './pages/SignupPage.jsx'
 import PedidosPage from './pages/PedidosPage.jsx'
@@ -138,6 +139,7 @@ function Layout({ children }) {
   }, [profileOpen])
 
   function logout() {
+    void stopDriverLocationTracking()
     clearToken()
     setProfileOpen(false)
     setSidebarOpen(false)

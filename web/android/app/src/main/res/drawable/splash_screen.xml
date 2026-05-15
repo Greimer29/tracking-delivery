@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@android:color/white" />
+    <item>
+        <inset
+            android:drawable="@drawable/splash"
+            android:insetLeft="112dp"
+            android:insetTop="112dp"
+            android:insetRight="112dp"
+            android:insetBottom="112dp" />
+    </item>
+</layer-list>
