@@ -18,8 +18,6 @@
     "dev:ui": "concurrently -n api,web -c blue,magenta \"npm run dev:api\" \"wait-on -t 120000 http://127.0.0.1:3333 && npm run dev:web\"",
     "up": "docker compose up -d --build",
     "down": "docker compose down",
-    "docker:db:migrate": "docker compose run --rm api node build/ace.js migration:run --force",
-    "docker:db:seed": "docker compose run --rm api node build/ace.js db:seed --files database/seeders/demo_user_seeder",
     "dev:api": "npm --workspace api run dev",
     "dev:web": "npm --workspace web run dev",
     "dev:bridge": "npm --workspace api run bridge",

@@ -219,8 +219,7 @@ function getIsNarrowMobile() {
 function pickDefaultOrderDoc(rows) {
   if (!Array.isArray(rows) || rows.length === 0) return ''
   const firstInProgress = rows.find((o) => Number(o?.status) === 1)
-  const picked = firstInProgress ?? rows[0]
-  return picked ? String(picked.numeroDocumento ?? '').trim() : ''
+  return firstInProgress ? String(firstInProgress.numeroDocumento ?? '').trim() : ''
 }
 
 function OlmMapRouteLegend({ variant = 'map' }) {
