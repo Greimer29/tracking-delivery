@@ -311,4 +311,31 @@ test.group('Fase 3 · flota, turnos y reportes', (group) => {
       .loginAs(admin)
     badRange.assertStatus(422)
   })
+  test('historial de combustible: admin/supervisor y driver de su turno (Fase 4)', async ({
+    client,
+    assert,
+  }) => {
+    const asAdmin = await client.get(`/api/v1/fleet/vehicles/${vehicle.id}/fuel-logs`).loginAs(admin)
+    asAdmin.assertStatus(200)
+    const body = bodyOf(asAdmin)
+    assert.equal(body.vehicle.id, vehicle.id)
+    assert.isAbove(body.logs.length, 0)
+    assert.isDefined(body.logs[0].litersAfter)
+
+    const anon = await client.get(`/api/v1/fleet/vehicles/${vehicle.id}/fuel-logs`)
+    anon.assertStatus(401)
+
+    // El driver del grupo cerró su turno en tests previos o sigue en el suyo:
+    // sin turno activo con este vehículo debe recibir 403.
+    const openShift = await DriverShift.query()
+      .where('userId', driver.id)
+      .whereNull('endedAt')
+      .first()
+    const asDriver = await client.get(`/api/v1/fleet/vehicles/${vehicle.id}/fuel-logs`).loginAs(driver)
+    if (openShift && Number(openShift.vehicleId) === vehicle.id) {
+      asDriver.assertStatus(200)
+    } else {
+      asDriver.assertStatus(403)
+    }
+  })
 })

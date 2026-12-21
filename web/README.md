@@ -1,16 +1,62 @@
-# React + Vite
+# LoboGo Web / Android
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Vue 3 (`<script setup lang="ts">`) + Quasar v2 (`@quasar/app-vite`) + Pinia +
+Vue Router + Axios, empaquetado para Android con Capacitor 8
+(`appId: com.lobo.trackingdelivery`).
 
-Currently, two official plugins are available:
+## Desarrollo
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Desde la raíz del monorepo (recomendado, levanta API + web):
 
-## React Compiler
+```bash
+npm install
+npm run dev          # API :3333 + web :5173 (proxy /api y /ws)
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Solo web: `npm run dev:web` (necesita la API aparte en :3333).
 
-## Expanding the ESLint configuration
+## Build
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```bash
+npm run build:web    # genera web/dist/spa
+npm run preview --workspace=web   # sirve dist/spa con fallback SPA
+```
+
+En Docker, `web/Dockerfile` construye el SPA y nginx lo sirve con proxy
+`/api/` y `/ws/` hacia la API y fallback a `index.html` (rutas como
+`/track/:token` funcionan al recargar).
+
+## Variables
+
+Ver `web/.env.example`. Resumen:
+
+- `VITE_API_URL`: origen de la API sin `/api/v1`. Vacío = mismo origen
+  (proxy nginx/Vite). En Android debe ser un host alcanzable, p. ej.
+  `http://192.168.1.10:3333`.
+- `VITE_PUBLIC_TRACKING_WS_URL`: opcional; por defecto el WebSocket se
+  deriva del origen/API (`/ws/public-tracking`).
+- `VITE_PROXY_TARGET`: destino del proxy de Vite en desarrollo.
+
+## Android (Capacitor 8)
+
+```bash
+VITE_API_URL=http://TU_HOST:3333 npm run build:web
+npm run cap:sync --workspace=web     # copia dist/spa a android/
+npm run open:web:android             # abre Android Studio
+# o todo junto: npm run build:web:android
+```
+
+APK debug: en Android Studio, Build → Build APK(s), o
+`cd web/android && ./gradlew assembleDebug`. Nunca commitees keystores ni
+`keystore.properties`. El GPS en segundo plano (`@capgo/background-geolocation`)
+y el mapa MapLibre/ORS son Fase 5; hoy la ubicación se comparte con la app
+abierta desde el detalle del pedido.
+
+## Pantallas
+
+Login con guards por rol, Pedidos (disponibles/míos, claim con feedback 409,
+detalle, pedido manual standalone, enlace público, reacción del gerente),
+Mi turno (conductor), Flota y combustible (CRUD, recargas, calibración,
+historial), Reportes (admin/supervisor), Configurar ERP (admin) y
+seguimiento público `/track/:token` sin login (tiempo real por WebSocket,
+contenedor de mapa listo para Fase 5).
