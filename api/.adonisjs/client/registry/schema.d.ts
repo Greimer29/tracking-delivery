@@ -1,8 +1,9 @@
 /* eslint-disable prettier/prettier */
 /// <reference path="../manifest.d.ts" />
 
-import type { ExtractBody, ExtractErrorResponse, ExtractQuery, ExtractQueryForGet, ExtractResponse } from '@tuyau/core/types'
+import type { ExtractBody, ExtractErrorResponse, ExtractQuery, ExtractQueryForGet, ExtractRawResponse, ExtractResponse, Method, PathWithRegistry, PatternsByMethod, RouteWithRegistry } from '@tuyau/core/types'
 import type { InferInput, SimpleError } from '@vinejs/vine/types'
+import type { routes } from './index.ts'
 
 export type ParamValue = string | number | bigint | boolean
 
@@ -17,6 +18,7 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/user').signupValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/new_account_controller').default['store']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/new_account_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/new_account_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'auth.access_token.store': {
@@ -29,6 +31,7 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/user').loginValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/access_token_controller').default['store']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/access_token_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/access_token_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'auth.access_token.destroy': {
@@ -41,6 +44,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/access_token_controller').default['destroy']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/access_token_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/access_token_controller').default['destroy']>>>
     }
   }
   'profile.profile.show': {
@@ -53,6 +57,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['show']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/profile_controller').default['show']>>>
     }
   }
   'tracking.sa_dev.index': {
@@ -65,6 +70,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/sadev_controller').default['index']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/sadev_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/sadev_controller').default['index']>>>
     }
   }
   'tracking.sa_dev.pedidos': {
@@ -77,6 +83,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/sadev_controller').default['pedidos']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/sadev_controller').default['pedidos']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/sadev_controller').default['pedidos']>>>
     }
   }
   'tracking.tracking_orders.sync': {
@@ -89,6 +96,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['sync']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['sync']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['sync']>>>
     }
   }
   'tracking.tracking_orders.claim': {
@@ -101,6 +109,7 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/tracking_orders').claimTrackingOrderValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['claim']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['claim']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['claim']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'tracking.tracking_orders.complete': {
@@ -113,6 +122,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['complete']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['complete']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['complete']>>>
     }
   }
   'tracking.tracking_orders.publish_location': {
@@ -125,6 +135,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['publishLocation']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['publishLocation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['publishLocation']>>>
     }
   }
   'tracking.tracking_orders.update_transport_reaction': {
@@ -137,6 +148,7 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/tracking_orders').updateTransportReactionValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateTransportReaction']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateTransportReaction']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateTransportReaction']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'tracking.tracking_orders.update_destination': {
@@ -149,6 +161,7 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/tracking_orders').updateDestinationValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateDestination']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateDestination']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateDestination']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'tracking.tracking_orders.destroy_transport_observation': {
@@ -161,6 +174,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['destroyTransportObservation']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['destroyTransportObservation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['destroyTransportObservation']>>>
     }
   }
   'tracking.tracking_orders.list_transport_observations': {
@@ -173,6 +187,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['listTransportObservations']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['listTransportObservations']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['listTransportObservations']>>>
     }
   }
   'tracking.tracking_orders.store_transport_observation': {
@@ -185,6 +200,7 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/tracking_orders').storeTransportObservationValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['storeTransportObservation']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['storeTransportObservation']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['storeTransportObservation']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'tracking.tracking_orders.index': {
@@ -197,6 +213,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['index']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['index']>>>
     }
   }
   'tracking.tracking_orders.dashboard': {
@@ -209,6 +226,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['dashboard']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['dashboard']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['dashboard']>>>
     }
   }
   'tracking.tracking_orders.preview_destination': {
@@ -221,6 +239,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['previewDestination']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['previewDestination']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['previewDestination']>>>
     }
   }
   'tracking.tracking_orders.live_location': {
@@ -233,6 +252,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['liveLocation']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['liveLocation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['liveLocation']>>>
     }
   }
   'admin.admin_users.index': {
@@ -245,6 +265,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['index']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['index']>>>
     }
   }
   'admin.admin_users.store': {
@@ -257,6 +278,7 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/admin_users').adminCreateUserValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['store']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'admin.admin_users.approve': {
@@ -269,6 +291,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['approve']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['approve']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['approve']>>>
     }
   }
   'admin.admin_users.reject': {
@@ -281,6 +304,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['reject']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['reject']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_users_controller').default['reject']>>>
     }
   }
   'admin.admin_stats.users': {
@@ -293,6 +317,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_stats_controller').default['users']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_stats_controller').default['users']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_stats_controller').default['users']>>>
     }
   }
   'admin.admin_warehouses.index': {
@@ -305,6 +330,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['index']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['index']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['index']>>>
     }
   }
   'admin.admin_warehouses.show': {
@@ -317,6 +343,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['show']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['show']>>>
     }
   }
   'admin.admin_warehouses.store': {
@@ -329,6 +356,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['store']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['store']>>>
     }
   }
   'admin.admin_warehouses.update': {
@@ -341,6 +369,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['update']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['update']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['update']>>>
     }
   }
   'admin.admin_warehouses.destroy': {
@@ -353,6 +382,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['destroy']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['destroy']>>>
     }
   }
   'fleet.fleet.stats': {
@@ -365,6 +395,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['stats']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['stats']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['stats']>>>
     }
   }
   'fleet.fleet.active_shifts': {
@@ -377,6 +408,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['activeShifts']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['activeShifts']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['activeShifts']>>>
     }
   }
   'fleet.fleet.current_shift': {
@@ -389,6 +421,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['currentShift']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['currentShift']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['currentShift']>>>
     }
   }
   'fleet.fleet.start_shift': {
@@ -401,6 +434,7 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/fleet').startDriverShiftValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['startShift']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['startShift']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['startShift']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'fleet.fleet.end_shift': {
@@ -413,6 +447,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['endShift']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['endShift']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['endShift']>>>
     }
   }
   'fleet.fleet.vehicle_panel': {
@@ -425,6 +460,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['vehiclePanel']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['vehiclePanel']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['vehiclePanel']>>>
     }
   }
   'fleet.fleet.update_vehicle_status': {
@@ -437,6 +473,7 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/fleet').updateVehicleStatusValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['updateVehicleStatus']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['updateVehicleStatus']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['updateVehicleStatus']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'fleet.fleet.create_vehicle': {
@@ -449,6 +486,7 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/fleet').createVehicleValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['createVehicle']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['createVehicle']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['createVehicle']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'fleet.fleet.create_expense': {
@@ -461,6 +499,7 @@ export interface Registry {
       query: ExtractQuery<InferInput<(typeof import('#validators/fleet').createVehicleExpenseValidator)>>
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['createExpense']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['createExpense']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['createExpense']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
   'public.public_tracking.latest_location': {
@@ -473,6 +512,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['latestLocation']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['latestLocation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['latestLocation']>>>
     }
   }
   'public.public_tracking.timeline': {
@@ -485,6 +525,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['timeline']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['timeline']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['timeline']>>>
     }
   }
   'public.public_tracking.metrics': {
@@ -497,6 +538,7 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
     }
   }
   'internal.internal_corporate_orders.from_corporate': {
@@ -509,6 +551,31 @@ export interface Registry {
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/internal_corporate_orders_controller').default['fromCorporate']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/internal_corporate_orders_controller').default['fromCorporate']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/internal_corporate_orders_controller').default['fromCorporate']>>>
     }
   }
+}
+
+export namespace Route {
+  export type Request<Name extends keyof typeof routes> = RouteWithRegistry.Request<typeof routes, Name>
+  export type Response<Name extends keyof typeof routes> = RouteWithRegistry.Response<typeof routes, Name>
+  export type Params<Name extends keyof typeof routes> = RouteWithRegistry.Params<typeof routes, Name>
+  export type Body<Name extends keyof typeof routes> = RouteWithRegistry.Body<typeof routes, Name>
+  export type Query<Name extends keyof typeof routes> = RouteWithRegistry.Query<typeof routes, Name>
+  export type Error<Name extends keyof typeof routes> = RouteWithRegistry.Error<typeof routes, Name>
+}
+
+export namespace Path {
+  export type Request<M extends Method, P extends PatternsByMethod<typeof routes, M>> =
+    PathWithRegistry.Request<typeof routes, M, P>
+  export type Response<M extends Method, P extends PatternsByMethod<typeof routes, M>> =
+    PathWithRegistry.Response<typeof routes, M, P>
+  export type Params<M extends Method, P extends PatternsByMethod<typeof routes, M>> =
+    PathWithRegistry.Params<typeof routes, M, P>
+  export type Body<M extends Method, P extends PatternsByMethod<typeof routes, M>> =
+    PathWithRegistry.Body<typeof routes, M, P>
+  export type Query<M extends Method, P extends PatternsByMethod<typeof routes, M>> =
+    PathWithRegistry.Query<typeof routes, M, P>
+  export type Error<M extends Method, P extends PatternsByMethod<typeof routes, M>> =
+    PathWithRegistry.Error<typeof routes, M, P>
 }
