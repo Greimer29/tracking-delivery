@@ -12,6 +12,11 @@ import router from '@adonisjs/core/services/router'
 import { controllers } from '#generated/controllers'
 const SaDevController = () => import('#controllers/sadev_controller')
 const TrackingOrdersController = () => import('#controllers/tracking_orders_controller')
+const TrackingOrderLifecycleController = () =>
+  import('#controllers/tracking_order_lifecycle_controller')
+const TrackingOrderLocationController = () =>
+  import('#controllers/tracking_order_location_controller')
+const TrackingOrderErpController = () => import('#controllers/tracking_order_erp_controller')
 const AdminUsersController = () => import('#controllers/admin_users_controller')
 const AdminStatsController = () => import('#controllers/admin_stats_controller')
 const AdminWarehousesController = () => import('#controllers/admin_warehouses_controller')
@@ -20,6 +25,7 @@ const PublicTrackingController = () => import('#controllers/public_tracking_cont
 const InternalCorporateOrdersController = () =>
   import('#controllers/internal_corporate_orders_controller')
 const PublicTokensController = () => import('#controllers/public_tokens_controller')
+const AdminErpConfigController = () => import('#controllers/admin_erp_config_controller')
 
 router.get('/', () => {
   return { hello: 'world' }
@@ -53,41 +59,45 @@ router
             router.get('sadev/pedidos', [SaDevController, 'pedidos'])
           })
           .use(middleware.role(['admin', 'supervisor']))
-        router.post('pedidos/sync', [TrackingOrdersController, 'sync'])
-        router.post('pedidos/claim', [TrackingOrdersController, 'claim'])
-        router.post('pedidos/complete', [TrackingOrdersController, 'complete'])
+        // Creación manual standalone: admin/supervisor, sin ERP.
+        router
+          .post('pedidos', [TrackingOrdersController, 'store'])
+          .use(middleware.role(['admin', 'supervisor']))
+        router.post('pedidos/sync', [TrackingOrderErpController, 'sync'])
+        router.post('pedidos/claim', [TrackingOrderLifecycleController, 'claim'])
+        router.post('pedidos/complete', [TrackingOrderLifecycleController, 'complete'])
         router.post('pedidos/:numeroDocumento/location', [
-          TrackingOrdersController,
+          TrackingOrderLocationController,
           'publishLocation',
         ])
         router.patch('pedidos/transport-reaction', [
-          TrackingOrdersController,
+          TrackingOrderLifecycleController,
           'updateTransportReaction',
         ])
         router.patch('pedidos/:numeroDocumento/destination', [
-          TrackingOrdersController,
+          TrackingOrderLocationController,
           'updateDestination',
         ])
         router.delete('pedidos/transport-observations/:id', [
-          TrackingOrdersController,
+          TrackingOrderLifecycleController,
           'destroyTransportObservation',
         ])
         router.get('pedidos/:numeroDocumento/transport-observations', [
-          TrackingOrdersController,
+          TrackingOrderLifecycleController,
           'listTransportObservations',
         ])
         router.post('pedidos/:numeroDocumento/transport-observations', [
-          TrackingOrdersController,
+          TrackingOrderLifecycleController,
           'storeTransportObservation',
         ])
         router.get('pedidos/stored', [TrackingOrdersController, 'index'])
         router.get('pedidos/dashboard', [TrackingOrdersController, 'dashboard'])
         router.get('pedidos/:numeroDocumento/destination-preview', [
-          TrackingOrdersController,
+          TrackingOrderLocationController,
           'previewDestination',
         ])
         router.get('pedidos/:numeroDocumento/live-location', [
-          TrackingOrdersController,
+          TrackingOrderLocationController,
           'liveLocation',
         ])
         router.get('pedidos/:numeroDocumento/timeline', [
@@ -126,6 +136,17 @@ router
         router.put('warehouses/:id', [AdminWarehousesController, 'update'])
         router.delete('warehouses/:id', [AdminWarehousesController, 'destroy'])
         router.get('public-metrics', [PublicTrackingController, 'metrics'])
+        // Configurar ERP (Fase 2): solo admin por el grupo.
+        router.get('erp-config', [AdminErpConfigController, 'show'])
+        router.put('erp-config', [AdminErpConfigController, 'update'])
+        router.post('erp-config/rotate-bridge-key', [
+          AdminErpConfigController,
+          'rotateBridgeKey',
+        ])
+        router.post('erp-config/test-connection', [
+          AdminErpConfigController,
+          'testConnection',
+        ])
       })
       .prefix('admin')
       .as('admin')

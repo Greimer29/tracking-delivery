@@ -44,3 +44,6 @@ coverage/
 tmp/
 .gradle/
 **/local.properties
+
+# Cola SQLite del bridge / BD locales
+*.sqlite3

@@ -51,6 +51,45 @@ export class DriverShiftSchema extends BaseModel {
   declare vehicleId: number
 }
 
+export class ErpConfigurationSchema extends BaseModel {
+  static $columns = ['bridgeKeyCreatedAt', 'bridgeKeyHash', 'bridgeKeyRotatedAt', 'createdAt', 'deliveryServiceCode', 'directDatabase', 'directHost', 'directPasswordCiphertext', 'directPort', 'directUsername', 'id', 'lastError', 'lastSyncAt', 'mode', 'syncCount', 'syncStatus', 'updatedAt'] as const
+  $columns = ErpConfigurationSchema.$columns
+  @column.dateTime()
+  declare bridgeKeyCreatedAt: DateTime | null
+  @column()
+  declare bridgeKeyHash: string | null
+  @column.dateTime()
+  declare bridgeKeyRotatedAt: DateTime | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare deliveryServiceCode: string | null
+  @column()
+  declare directDatabase: string | null
+  @column()
+  declare directHost: string | null
+  @column()
+  declare directPasswordCiphertext: string | null
+  @column()
+  declare directPort: number | null
+  @column()
+  declare directUsername: string | null
+  @column({ isPrimary: true })
+  declare id: bigint | number
+  @column()
+  declare lastError: string | null
+  @column.dateTime()
+  declare lastSyncAt: DateTime | null
+  @column()
+  declare mode: string
+  @column()
+  declare syncCount: number
+  @column()
+  declare syncStatus: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class SyncJobLeaseSchema extends BaseModel {
   static $columns = ['expiresAt', 'holder', 'jobName'] as const
   $columns = SyncJobLeaseSchema.$columns
@@ -63,7 +102,7 @@ export class SyncJobLeaseSchema extends BaseModel {
 }
 
 export class TrackingOrderItemSchema extends BaseModel {
-  static $columns = ['cantidad', 'codigoItem', 'codigoUnidadVenta', 'createdAt', 'descripcionItem', 'id', 'lineIndex', 'precio', 'trackingOrderId', 'updatedAt'] as const
+  static $columns = ['cantidad', 'codigoItem', 'codigoUnidadVenta', 'createdAt', 'descripcionItem', 'id', 'lineIndex', 'materialCategory', 'precio', 'trackingOrderId', 'updatedAt'] as const
   $columns = TrackingOrderItemSchema.$columns
   @column()
   declare cantidad: string
@@ -79,6 +118,8 @@ export class TrackingOrderItemSchema extends BaseModel {
   declare id: bigint | number
   @column()
   declare lineIndex: number
+  @column()
+  declare materialCategory: string | null
   @column()
   declare precio: string
   @column()
@@ -134,7 +175,7 @@ export class TrackingOrderObservationSchema extends BaseModel {
 }
 
 export class TrackingOrderSchema extends BaseModel {
-  static $columns = ['adminFeedbackAt', 'adminReaction', 'claimedByUserId', 'codigoUbicacion', 'codigoVendedor', 'createdAt', 'descripcionPedido', 'destinationAddress', 'destinationLat', 'destinationLng', 'destinationMapsLink', 'destinationNote', 'destinationSource', 'estadoCodigo', 'id', 'isSync', 'montoTotal', 'numeroDocumento', 'originAddress', 'originDepotCode', 'originLat', 'originLng', 'originName', 'sadevCompletedPushedAt', 'status', 'syncedAt', 'tipoFactura', 'transportStartedAt', 'updatedAt', 'vehicleId'] as const
+  static $columns = ['adminFeedbackAt', 'adminReaction', 'claimedByUserId', 'codigoUbicacion', 'codigoVendedor', 'createdAt', 'customerName', 'descripcionPedido', 'destinationAddress', 'destinationLat', 'destinationLng', 'destinationMapsLink', 'destinationNote', 'destinationSource', 'estadoCodigo', 'id', 'invoicedAt', 'isSync', 'montoTotal', 'numeroDocumento', 'originAddress', 'originDepotCode', 'originLat', 'originLng', 'originName', 'sadevCompletedPushedAt', 'source', 'status', 'syncedAt', 'tipoFactura', 'transportStartedAt', 'updatedAt', 'vehicleId'] as const
   $columns = TrackingOrderSchema.$columns
   @column.dateTime()
   declare adminFeedbackAt: DateTime | null
@@ -148,6 +189,8 @@ export class TrackingOrderSchema extends BaseModel {
   declare codigoVendedor: string | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column()
+  declare customerName: string | null
   @column()
   declare descripcionPedido: string | null
   @column()
@@ -166,6 +209,8 @@ export class TrackingOrderSchema extends BaseModel {
   declare estadoCodigo: string | null
   @column({ isPrimary: true })
   declare id: bigint | number
+  @column.dateTime()
+  declare invoicedAt: DateTime | null
   @column()
   declare isSync: boolean
   @column()
@@ -184,6 +229,8 @@ export class TrackingOrderSchema extends BaseModel {
   declare originName: string | null
   @column.dateTime()
   declare sadevCompletedPushedAt: DateTime | null
+  @column()
+  declare source: string
   @column()
   declare status: number
   @column.dateTime()

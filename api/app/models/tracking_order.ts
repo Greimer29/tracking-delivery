@@ -15,6 +15,17 @@ export default class TrackingOrder extends BaseModel {
   @column({ columnName: 'numero_documento' })
   declare numeroDocumento: string
 
+  /** Origen del pedido: 'erp' (ingesta corporativa) o 'manual' (standalone). */
+  @column()
+  declare source: string
+
+  @column({ columnName: 'customer_name' })
+  declare customerName: string | null
+
+  /** Fecha/hora de facturación: inicio del cronómetro factura -> entrega. */
+  @column.dateTime({ columnName: 'invoiced_at' })
+  declare invoicedAt: DateTime | null
+
   @column({ columnName: 'descripcion_pedido' })
   declare descripcionPedido: string | null
 

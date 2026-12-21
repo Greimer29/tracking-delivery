@@ -44,59 +44,65 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"sadev"],[0,"pedidos"]],
     types: placeholder as Registry['tracking.sa_dev.pedidos']['types'],
   },
-  'tracking.tracking_orders.sync': {
+  'tracking.tracking_orders.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/tracking/pedidos',
+    tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"]],
+    types: placeholder as Registry['tracking.tracking_orders.store']['types'],
+  },
+  'tracking.tracking_order_erp.sync': {
     methods: ["POST"],
     pattern: '/api/v1/tracking/pedidos/sync',
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[0,"sync"]],
-    types: placeholder as Registry['tracking.tracking_orders.sync']['types'],
+    types: placeholder as Registry['tracking.tracking_order_erp.sync']['types'],
   },
-  'tracking.tracking_orders.claim': {
+  'tracking.tracking_order_lifecycle.claim': {
     methods: ["POST"],
     pattern: '/api/v1/tracking/pedidos/claim',
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[0,"claim"]],
-    types: placeholder as Registry['tracking.tracking_orders.claim']['types'],
+    types: placeholder as Registry['tracking.tracking_order_lifecycle.claim']['types'],
   },
-  'tracking.tracking_orders.complete': {
+  'tracking.tracking_order_lifecycle.complete': {
     methods: ["POST"],
     pattern: '/api/v1/tracking/pedidos/complete',
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[0,"complete"]],
-    types: placeholder as Registry['tracking.tracking_orders.complete']['types'],
+    types: placeholder as Registry['tracking.tracking_order_lifecycle.complete']['types'],
   },
-  'tracking.tracking_orders.publish_location': {
+  'tracking.tracking_order_location.publish_location': {
     methods: ["POST"],
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/location',
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[1,"numeroDocumento"],[0,"location"]],
-    types: placeholder as Registry['tracking.tracking_orders.publish_location']['types'],
+    types: placeholder as Registry['tracking.tracking_order_location.publish_location']['types'],
   },
-  'tracking.tracking_orders.update_transport_reaction': {
+  'tracking.tracking_order_lifecycle.update_transport_reaction': {
     methods: ["PATCH"],
     pattern: '/api/v1/tracking/pedidos/transport-reaction',
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[0,"transport-reaction"]],
-    types: placeholder as Registry['tracking.tracking_orders.update_transport_reaction']['types'],
+    types: placeholder as Registry['tracking.tracking_order_lifecycle.update_transport_reaction']['types'],
   },
-  'tracking.tracking_orders.update_destination': {
+  'tracking.tracking_order_location.update_destination': {
     methods: ["PATCH"],
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/destination',
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[1,"numeroDocumento"],[0,"destination"]],
-    types: placeholder as Registry['tracking.tracking_orders.update_destination']['types'],
+    types: placeholder as Registry['tracking.tracking_order_location.update_destination']['types'],
   },
-  'tracking.tracking_orders.destroy_transport_observation': {
+  'tracking.tracking_order_lifecycle.destroy_transport_observation': {
     methods: ["DELETE"],
     pattern: '/api/v1/tracking/pedidos/transport-observations/:id',
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[0,"transport-observations"],[1,"id"]],
-    types: placeholder as Registry['tracking.tracking_orders.destroy_transport_observation']['types'],
+    types: placeholder as Registry['tracking.tracking_order_lifecycle.destroy_transport_observation']['types'],
   },
-  'tracking.tracking_orders.list_transport_observations': {
+  'tracking.tracking_order_lifecycle.list_transport_observations': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/transport-observations',
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[1,"numeroDocumento"],[0,"transport-observations"]],
-    types: placeholder as Registry['tracking.tracking_orders.list_transport_observations']['types'],
+    types: placeholder as Registry['tracking.tracking_order_lifecycle.list_transport_observations']['types'],
   },
-  'tracking.tracking_orders.store_transport_observation': {
+  'tracking.tracking_order_lifecycle.store_transport_observation': {
     methods: ["POST"],
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/transport-observations',
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[1,"numeroDocumento"],[0,"transport-observations"]],
-    types: placeholder as Registry['tracking.tracking_orders.store_transport_observation']['types'],
+    types: placeholder as Registry['tracking.tracking_order_lifecycle.store_transport_observation']['types'],
   },
   'tracking.tracking_orders.index': {
     methods: ["GET","HEAD"],
@@ -110,17 +116,17 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[0,"dashboard"]],
     types: placeholder as Registry['tracking.tracking_orders.dashboard']['types'],
   },
-  'tracking.tracking_orders.preview_destination': {
+  'tracking.tracking_order_location.preview_destination': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/destination-preview',
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[1,"numeroDocumento"],[0,"destination-preview"]],
-    types: placeholder as Registry['tracking.tracking_orders.preview_destination']['types'],
+    types: placeholder as Registry['tracking.tracking_order_location.preview_destination']['types'],
   },
-  'tracking.tracking_orders.live_location': {
+  'tracking.tracking_order_location.live_location': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/live-location',
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[1,"numeroDocumento"],[0,"live-location"]],
-    types: placeholder as Registry['tracking.tracking_orders.live_location']['types'],
+    types: placeholder as Registry['tracking.tracking_order_location.live_location']['types'],
   },
   'tracking.public_tracking.timeline_by_document': {
     methods: ["GET","HEAD"],
@@ -211,6 +217,30 @@ const routes = {
     pattern: '/api/v1/admin/public-metrics',
     tokens: [[0,"api"],[0,"v1"],[0,"admin"],[0,"public-metrics"]],
     types: placeholder as Registry['admin.public_tracking.metrics']['types'],
+  },
+  'admin.admin_erp_config.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/erp-config',
+    tokens: [[0,"api"],[0,"v1"],[0,"admin"],[0,"erp-config"]],
+    types: placeholder as Registry['admin.admin_erp_config.show']['types'],
+  },
+  'admin.admin_erp_config.update': {
+    methods: ["PUT"],
+    pattern: '/api/v1/admin/erp-config',
+    tokens: [[0,"api"],[0,"v1"],[0,"admin"],[0,"erp-config"]],
+    types: placeholder as Registry['admin.admin_erp_config.update']['types'],
+  },
+  'admin.admin_erp_config.rotate_bridge_key': {
+    methods: ["POST"],
+    pattern: '/api/v1/admin/erp-config/rotate-bridge-key',
+    tokens: [[0,"api"],[0,"v1"],[0,"admin"],[0,"erp-config"],[0,"rotate-bridge-key"]],
+    types: placeholder as Registry['admin.admin_erp_config.rotate_bridge_key']['types'],
+  },
+  'admin.admin_erp_config.test_connection': {
+    methods: ["POST"],
+    pattern: '/api/v1/admin/erp-config/test-connection',
+    tokens: [[0,"api"],[0,"v1"],[0,"admin"],[0,"erp-config"],[0,"test-connection"]],
+    types: placeholder as Registry['admin.admin_erp_config.test_connection']['types'],
   },
   'fleet.fleet.stats': {
     methods: ["GET","HEAD"],

@@ -22,19 +22,26 @@ export interface ApiDefinition {
       pedidos: typeof routes['tracking.sa_dev.pedidos']
     }
     trackingOrders: {
-      sync: typeof routes['tracking.tracking_orders.sync']
-      claim: typeof routes['tracking.tracking_orders.claim']
-      complete: typeof routes['tracking.tracking_orders.complete']
-      publishLocation: typeof routes['tracking.tracking_orders.publish_location']
-      updateTransportReaction: typeof routes['tracking.tracking_orders.update_transport_reaction']
-      updateDestination: typeof routes['tracking.tracking_orders.update_destination']
-      destroyTransportObservation: typeof routes['tracking.tracking_orders.destroy_transport_observation']
-      listTransportObservations: typeof routes['tracking.tracking_orders.list_transport_observations']
-      storeTransportObservation: typeof routes['tracking.tracking_orders.store_transport_observation']
+      store: typeof routes['tracking.tracking_orders.store']
       index: typeof routes['tracking.tracking_orders.index']
       dashboard: typeof routes['tracking.tracking_orders.dashboard']
-      previewDestination: typeof routes['tracking.tracking_orders.preview_destination']
-      liveLocation: typeof routes['tracking.tracking_orders.live_location']
+    }
+    trackingOrderErp: {
+      sync: typeof routes['tracking.tracking_order_erp.sync']
+    }
+    trackingOrderLifecycle: {
+      claim: typeof routes['tracking.tracking_order_lifecycle.claim']
+      complete: typeof routes['tracking.tracking_order_lifecycle.complete']
+      updateTransportReaction: typeof routes['tracking.tracking_order_lifecycle.update_transport_reaction']
+      destroyTransportObservation: typeof routes['tracking.tracking_order_lifecycle.destroy_transport_observation']
+      listTransportObservations: typeof routes['tracking.tracking_order_lifecycle.list_transport_observations']
+      storeTransportObservation: typeof routes['tracking.tracking_order_lifecycle.store_transport_observation']
+    }
+    trackingOrderLocation: {
+      publishLocation: typeof routes['tracking.tracking_order_location.publish_location']
+      updateDestination: typeof routes['tracking.tracking_order_location.update_destination']
+      previewDestination: typeof routes['tracking.tracking_order_location.preview_destination']
+      liveLocation: typeof routes['tracking.tracking_order_location.live_location']
     }
     publicTracking: {
       timelineByDocument: typeof routes['tracking.public_tracking.timeline_by_document']
@@ -64,6 +71,12 @@ export interface ApiDefinition {
     }
     publicTracking: {
       metrics: typeof routes['admin.public_tracking.metrics']
+    }
+    adminErpConfig: {
+      show: typeof routes['admin.admin_erp_config.show']
+      update: typeof routes['admin.admin_erp_config.update']
+      rotateBridgeKey: typeof routes['admin.admin_erp_config.rotate_bridge_key']
+      testConnection: typeof routes['admin.admin_erp_config.test_connection']
     }
   }
   fleet: {

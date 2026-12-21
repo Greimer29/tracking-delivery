@@ -27,6 +27,9 @@ export default class TrackingOrderItem extends BaseModel {
   @column()
   declare precio: number
 
+  @column({ columnName: 'material_category' })
+  declare materialCategory: string | null
+
   @column({ columnName: 'codigo_unidad_venta' })
   declare codigoUnidadVenta: string | null
 
