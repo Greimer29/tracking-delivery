@@ -97,6 +97,16 @@ export default await Env.create(new URL('../', import.meta.url), {
   // Flota/combustible (Fase 3): umbral % de nivel bajo (default 20).
   FUEL_LOW_THRESHOLD_PERCENT: Env.schema.number.optional(),
 
+  // Ruteo por calles (Fase 5). ORS_API_KEY SOLO en servidor, nunca en web.
+  // Sin clave en modo ors (o si el proveedor falla) la ruta se degrada a
+  // línea directa con degraded:true; nunca 500 por el proveedor.
+  ROUTING_PROVIDER: Env.schema.enum.optional(['ors', 'osrm'] as const),
+  ORS_API_KEY: Env.schema.string.optional(),
+  OSRM_BASE_URL: Env.schema.string.optional(),
+  ROUTING_TIMEOUT_MS: Env.schema.number.optional(),
+  ROUTING_CACHE_TTL_MS: Env.schema.number.optional(),
+  ROUTING_FALLBACK_SPEED_KMH: Env.schema.number.optional(),
+
   // Contraseña del seeder demo (solo entornos no producción)
   DEMO_USER_PASSWORD: Env.schema.string.optional(),
 })

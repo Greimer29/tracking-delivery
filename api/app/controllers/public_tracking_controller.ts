@@ -3,6 +3,7 @@ import TrackingOrderLocation from '#models/tracking_order_location'
 import TrackingPublicEvent, { TRACKING_PUBLIC_EVENT_STATUS } from '#models/tracking_public_event'
 import publicTokenService, { PublicTokenError } from '#services/public_token_service'
 import trackingRealtimeMetricsService from '#services/tracking_realtime_metrics_service'
+import { routeForOrder, ROUTE_NO_COORDS_MESSAGE } from '#controllers/tracking_route_controller'
 import type { HttpContext } from '@adonisjs/core/http'
 
 const STATUS_LABELS: Record<number, string> = {
@@ -80,6 +81,20 @@ export default class PublicTrackingController {
         statusLabel: dto.statusLabel,
         location: dto.location,
       })
+    } catch (error) {
+      if (error instanceof PublicTokenError) return genericNotFound(response)
+      throw error
+    }
+  }
+
+  /** GET /api/v1/public/track/:token/route — ruta por calles (Fase 5).
+   * Solo geometría/distancia/ETA: sin PII ni API keys. Rate limit del grupo. */
+  async route({ params, response }: HttpContext) {
+    try {
+      const { order } = await publicTokenService.verify(String(params.token ?? ''))
+      const route = await routeForOrder(order)
+      if (!route) return response.unprocessableEntity({ message: ROUTE_NO_COORDS_MESSAGE })
+      return response.ok(route)
     } catch (error) {
       if (error instanceof PublicTokenError) return genericNotFound(response)
       throw error

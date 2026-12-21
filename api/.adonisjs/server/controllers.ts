@@ -21,4 +21,5 @@ export const controllers = {
   TrackingOrderLifecycle: () => import('#controllers/tracking_order_lifecycle_controller'),
   TrackingOrderLocation: () => import('#controllers/tracking_order_location_controller'),
   TrackingOrders: () => import('#controllers/tracking_orders_controller'),
+  TrackingRoute: () => import('#controllers/tracking_route_controller'),
 }
