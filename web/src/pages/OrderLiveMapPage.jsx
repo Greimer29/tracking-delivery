@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { apiFetch } from '../lib/api'
+import { apiFetch, getToken } from '../lib/api'
 import { extractLatLngFromGoogleMapsLink } from '../lib/googleMapsLink.js'
 import { getGoogleMapsApiKey, loadGoogleMapsApi } from '../lib/googleMapsLoader.js'
 import {
@@ -731,7 +731,7 @@ export default function OrderLiveMapPage() {
       try {
         const [live, timeline] = await Promise.all([
           apiFetch(`/api/v1/tracking/pedidos/${encodeURIComponent(selectedDoc)}/live-location`),
-          apiFetch(`/api/v1/public/orders/${encodeURIComponent(selectedDoc)}/timeline?limit=80`),
+          apiFetch(`/api/v1/tracking/pedidos/${encodeURIComponent(selectedDoc)}/timeline?limit=80`),
         ])
         if (!mounted) return
         setMeta({
@@ -815,7 +815,16 @@ export default function OrderLiveMapPage() {
         reconnectAttemptRef.current = 0
         setWsConnected(true)
         setWsStatus('connected')
-        ws.send(JSON.stringify({ type: 'subscribe', numeroDocumento: selectedDoc }))
+        // Fase 1: el WS exige suscripción autorizada; el panel interno
+        // se suscribe con su access token (el cliente final usa el token
+        // público cifrado del enlace).
+        ws.send(
+          JSON.stringify({
+            type: 'subscribe',
+            accessToken: getToken(),
+            numeroDocumento: selectedDoc,
+          })
+        )
       }
       ws.onclose = () => {
         setWsConnected(false)
