@@ -58,6 +58,11 @@ const dbConfig = defineConfig({
         password: env.get('MYSQL_TRACKING_PASSWORD'),
         database: env.get('MYSQL_TRACKING_DATABASE'),
         ssl: env.get('MYSQL_TRACKING_SSL') ? {} : false,
+        // mysql2 lo soporta en runtime; el tipo de Lucid aún no lo declara.
+        ...({
+          allowPublicKeyRetrieval:
+            env.get('MYSQL_TRACKING_ALLOW_PUBLIC_KEY_RETRIEVAL') ?? false,
+        } as Record<string, boolean>),
       },
       migrations: {
         naturalSort: true,

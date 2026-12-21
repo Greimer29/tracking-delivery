@@ -57,6 +57,8 @@ export default await Env.create(new URL('../', import.meta.url), {
   MYSQL_TRACKING_USER: Env.schema.string.optional(),
   MYSQL_TRACKING_PASSWORD: Env.schema.string.optional(),
   MYSQL_TRACKING_SSL: Env.schema.boolean.optional(),
+  // Solo para MySQL local sin TLS (caching_sha2_password); en redes no confiables usar TLS.
+  MYSQL_TRACKING_ALLOW_PUBLIC_KEY_RETRIEVAL: Env.schema.boolean.optional(),
 
   // Signature (legacy compat)
   PUBLIC_TRACKING_API_KEY: Env.schema.string.optional(),
