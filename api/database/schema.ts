@@ -134,7 +134,7 @@ export class TrackingOrderObservationSchema extends BaseModel {
 }
 
 export class TrackingOrderSchema extends BaseModel {
-  static $columns = ['adminFeedbackAt', 'adminReaction', 'claimedByUserId', 'codigoUbicacion', 'codigoVendedor', 'createdAt', 'descripcionPedido', 'destinationAddress', 'destinationLat', 'destinationLng', 'destinationMapsLink', 'destinationSource', 'estadoCodigo', 'id', 'isSync', 'montoTotal', 'numeroDocumento', 'originAddress', 'originDepotCode', 'originLat', 'originLng', 'originName', 'sadevCompletedPushedAt', 'status', 'syncedAt', 'tipoFactura', 'transportStartedAt', 'updatedAt', 'vehicleId'] as const
+  static $columns = ['adminFeedbackAt', 'adminReaction', 'claimedByUserId', 'codigoUbicacion', 'codigoVendedor', 'createdAt', 'descripcionPedido', 'destinationAddress', 'destinationLat', 'destinationLng', 'destinationMapsLink', 'destinationNote', 'destinationSource', 'estadoCodigo', 'id', 'isSync', 'montoTotal', 'numeroDocumento', 'originAddress', 'originDepotCode', 'originLat', 'originLng', 'originName', 'sadevCompletedPushedAt', 'status', 'syncedAt', 'tipoFactura', 'transportStartedAt', 'updatedAt', 'vehicleId'] as const
   $columns = TrackingOrderSchema.$columns
   @column.dateTime()
   declare adminFeedbackAt: DateTime | null
@@ -158,6 +158,8 @@ export class TrackingOrderSchema extends BaseModel {
   declare destinationLng: string | null
   @column()
   declare destinationMapsLink: string | null
+  @column()
+  declare destinationNote: string | null
   @column()
   declare destinationSource: string | null
   @column()
@@ -225,6 +227,52 @@ export class TrackingPublicEventSchema extends BaseModel {
   declare status: number
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
+}
+
+export class TrackingPublicTokenSchema extends BaseModel {
+  static $columns = ['createdAt', 'createdByUserId', 'expiresAt', 'id', 'orderId', 'revokedAt', 'tokenHash', 'tokenVersion', 'updatedAt'] as const
+  $columns = TrackingPublicTokenSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdByUserId: number
+  @column.dateTime()
+  declare expiresAt: DateTime
+  @column({ isPrimary: true })
+  declare id: bigint | number
+  @column()
+  declare orderId: bigint | number
+  @column.dateTime()
+  declare revokedAt: DateTime | null
+  @column()
+  declare tokenHash: string
+  @column()
+  declare tokenVersion: number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class TrackingWarehouseSchema extends BaseModel {
+  static $columns = ['address', 'code', 'createdAt', 'id', 'isActive', 'latitude', 'longitude', 'name', 'updatedAt'] as const
+  $columns = TrackingWarehouseSchema.$columns
+  @column()
+  declare address: string | null
+  @column()
+  declare code: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare isActive: boolean
+  @column()
+  declare latitude: string | null
+  @column()
+  declare longitude: string | null
+  @column()
+  declare name: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
 }
 
 export class UserSchema extends BaseModel {

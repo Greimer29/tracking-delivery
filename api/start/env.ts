@@ -75,4 +75,18 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   // Geocoding opcional (si admin carga solo dirección para destino)
   GOOGLE_MAPS_GEOCODING_API_KEY: Env.schema.string.optional(),
+
+  // Tokens públicos de tracking (Fase 1). Clave AES-256 dedicada:
+  // base64 de 32 bytes, generar con `openssl rand -base64 32`.
+  // Sin clave válida, emitir/verificar tokens falla cerrado.
+  PUBLIC_TOKEN_ENCRYPTION_KEY: Env.schema.string.optional(),
+  PUBLIC_TOKEN_TTL_HOURS: Env.schema.number.optional(),
+  PUBLIC_TOKEN_DELIVERED_GRACE_HOURS: Env.schema.number.optional(),
+
+  // Rate limiting de endpoints públicos (por IP, ventana fija)
+  PUBLIC_RATE_LIMIT_MAX: Env.schema.number.optional(),
+  PUBLIC_RATE_LIMIT_WINDOW_MS: Env.schema.number.optional(),
+
+  // Contraseña del seeder demo (solo entornos no producción)
+  DEMO_USER_PASSWORD: Env.schema.string.optional(),
 })

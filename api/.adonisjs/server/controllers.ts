@@ -12,6 +12,7 @@ export const controllers = {
   InternalCorporateOrders: () => import('#controllers/internal_corporate_orders_controller'),
   NewAccount: () => import('#controllers/new_account_controller'),
   Profile: () => import('#controllers/profile_controller'),
+  PublicTokens: () => import('#controllers/public_tokens_controller'),
   PublicTracking: () => import('#controllers/public_tracking_controller'),
   Sadev: () => import('#controllers/sadev_controller'),
   TrackingOrders: () => import('#controllers/tracking_orders_controller'),

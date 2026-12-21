@@ -19,6 +19,7 @@ const FleetController = () => import('#controllers/fleet_controller')
 const PublicTrackingController = () => import('#controllers/public_tracking_controller')
 const InternalCorporateOrdersController = () =>
   import('#controllers/internal_corporate_orders_controller')
+const PublicTokensController = () => import('#controllers/public_tokens_controller')
 
 router.get('/', () => {
   return { hello: 'world' }
@@ -45,8 +46,13 @@ router
 
     router
       .group(() => {
-        router.get('sadev', [SaDevController, 'index'])
-        router.get('sadev/pedidos', [SaDevController, 'pedidos'])
+        // Datos corporativos crudos: solo admin/supervisor.
+        router
+          .group(() => {
+            router.get('sadev', [SaDevController, 'index'])
+            router.get('sadev/pedidos', [SaDevController, 'pedidos'])
+          })
+          .use(middleware.role(['admin', 'supervisor']))
         router.post('pedidos/sync', [TrackingOrdersController, 'sync'])
         router.post('pedidos/claim', [TrackingOrdersController, 'claim'])
         router.post('pedidos/complete', [TrackingOrdersController, 'complete'])
@@ -84,6 +90,24 @@ router
           TrackingOrdersController,
           'liveLocation',
         ])
+        router.get('pedidos/:numeroDocumento/timeline', [
+          PublicTrackingController,
+          'timelineByDocument',
+        ])
+        // Enlace público cifrado del pedido: solo admin/supervisor.
+        router
+          .group(() => {
+            router.post('pedidos/:numeroDocumento/public-token', [
+              PublicTokensController,
+              'store',
+            ])
+            router.get('pedidos/:numeroDocumento/public-token', [PublicTokensController, 'show'])
+            router.delete('pedidos/:numeroDocumento/public-token', [
+              PublicTokensController,
+              'destroy',
+            ])
+          })
+          .use(middleware.role(['admin', 'supervisor']))
       })
       .prefix('tracking')
       .as('tracking')
@@ -101,10 +125,11 @@ router
         router.post('warehouses', [AdminWarehousesController, 'store'])
         router.put('warehouses/:id', [AdminWarehousesController, 'update'])
         router.delete('warehouses/:id', [AdminWarehousesController, 'destroy'])
+        router.get('public-metrics', [PublicTrackingController, 'metrics'])
       })
       .prefix('admin')
       .as('admin')
-      .use(middleware.auth())
+      .use([middleware.auth(), middleware.role(['admin'])])
 
     router
       .group(() => {
@@ -122,14 +147,18 @@ router
       .as('fleet')
       .use(middleware.auth())
 
+    // Tracking público SOLO por token cifrado revocable (Fase 1).
+    // El acceso por numeroDocumento y las métricas públicas se cerraron:
+    // permitían enumerar pedidos y filtrar datos internos.
     router
       .group(() => {
-        router.get('orders/:numeroDocumento/location', [PublicTrackingController, 'latestLocation'])
-        router.get('orders/:numeroDocumento/timeline', [PublicTrackingController, 'timeline'])
-        router.get('metrics', [PublicTrackingController, 'metrics'])
+        router.get('track/:token', [PublicTrackingController, 'track'])
+        router.get('track/:token/location', [PublicTrackingController, 'location'])
+        router.get('track/:token/timeline', [PublicTrackingController, 'timeline'])
       })
       .prefix('public')
       .as('public')
+      .use(middleware.rateLimit())
 
     router
       .group(() => {
