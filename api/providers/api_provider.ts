@@ -1,15 +1,31 @@
 import { HttpContext } from '@adonisjs/core/http'
 import { BaseSerializer } from '@adonisjs/core/transformers'
-import { type SimplePaginatorMetaKeys } from '@adonisjs/lucid/types/querybuilder'
 
 /**
  * Custom serializer for API responses that ensures consistent JSON structure
  * across all API endpoints. Wraps response data in a 'data' property and handles
  * pagination metadata for Lucid ORM query results.
  */
+/**
+ * Forma real del meta que devuelve el paginador de Lucid (valores, no los
+ * nombres de clave de SimplePaginatorMetaKeys).
+ */
+type PaginationMetaData = {
+  total: number
+  perPage: number
+  currentPage: number
+  pageName?: string
+  lastPage: number
+  firstPage: number
+  firstPageUrl: string
+  lastPageUrl: string
+  nextPageUrl: string | null
+  previousPageUrl: string | null
+}
+
 class ApiSerializer extends BaseSerializer<{
   Wrap: 'data'
-  PaginationMetaData: SimplePaginatorMetaKeys
+  PaginationMetaData: PaginationMetaData
 }> {
   /**
    * Wraps all serialized data under this key in the response object.
@@ -23,7 +39,7 @@ class ApiSerializer extends BaseSerializer<{
    *
    * @throws Error if metadata doesn't match Lucid's pagination structure
    */
-  definePaginationMetaData(metaData: unknown): SimplePaginatorMetaKeys {
+  definePaginationMetaData(metaData: unknown): PaginationMetaData {
     if (!this.isLucidPaginatorMetaData(metaData)) {
       throw new Error(
         'Invalid pagination metadata. Expected metadata to contain Lucid pagination keys'
