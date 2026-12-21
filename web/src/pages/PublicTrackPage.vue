@@ -30,22 +30,11 @@
               </q-stepper>
             </q-card>
 
-            <!-- Contenedor de mapa: Fase 5 enchufa MapLibre + ruta ORS aquí. -->
-            <q-card class="lobo-card map-placeholder q-mb-md">
-              <q-card-section class="text-center">
-                <q-icon name="map" size="56px" color="primary" />
-                <div class="lobo-title q-mt-sm">Mapa en vivo</div>
-                <div class="lobo-muted text-caption">
-                  <template v-if="track.location">
-                    Repartidor en {{ fmtNum(track.location.latitude, 5) }}, {{ fmtNum(track.location.longitude, 5) }}
-                    <template v-if="track.location.speedMps != null"> · {{ fmtNum(track.location.speedMps * 3.6, 0) }} km/h</template>
-                  </template>
-                  <template v-else>La ruta sobre el mapa llega en la próxima fase.</template>
-                </div>
-                <q-btn v-if="track.location" flat color="primary" icon="open_in_new" label="Ver en mapas"
-                  :href="`https://www.google.com/maps?q=${track.location.latitude},${track.location.longitude}`"
-                  target="_blank" rel="noopener" />
-              </q-card-section>
+            <q-card class="lobo-card q-pa-md q-mb-md">
+              <div class="text-subtitle1 lobo-title q-mb-sm">Mapa en vivo</div>
+              <LiveRouteMap :driver="driverCoord" :destination="destinationCoord" :route="routeResult"
+                :trail="trail" height="380px" />
+              <div v-if="routeError" class="lobo-muted text-caption q-mt-sm">{{ routeError }}</div>
             </q-card>
 
             <q-card class="lobo-card q-pa-md">
@@ -73,6 +62,8 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { api, apiErrorMessage, apiStatus, fmtDate, fmtNum, trackingWsUrl } from 'src/services/api'
 import StateView from 'components/StateView.vue'
+import LiveRouteMap from 'components/LiveRouteMap.vue'
+import type { Coord, RouteResult } from 'src/types/api'
 
 interface TrackLocation { latitude: number; longitude: number; accuracyMeters: number | null; speedMps: number | null; recordedAt: string }
 interface Track {
@@ -95,6 +86,41 @@ const points = ref<TrackLocation[]>([])
 const live = ref(false)
 let socket: WebSocket | null = null
 let pollTimer: ReturnType<typeof setInterval> | null = null
+const routeResult = ref<RouteResult | null>(null)
+const routeError = ref<string | null>(null)
+let lastRouteFetchMs = 0
+
+const driverCoord = computed<Coord | null>(() =>
+  track.value?.location
+    ? { latitude: track.value.location.latitude, longitude: track.value.location.longitude }
+    : null,
+)
+const destinationCoord = computed<Coord | null>(() =>
+  track.value?.destination.latitude != null && track.value?.destination.longitude != null
+    ? { latitude: track.value.destination.latitude, longitude: track.value.destination.longitude }
+    : null,
+)
+const trail = computed<Coord[]>(() =>
+  [...points.value].reverse().map((p) => ({ latitude: p.latitude, longitude: p.longitude })),
+)
+
+async function loadRoute(force = false) {
+  // Throttle 15 s: la ruta se auto-actualiza al avanzar/desviarse el
+  // conductor y la caché backend protege la cuota del proveedor.
+  const now = Date.now()
+  if (!force && now - lastRouteFetchMs < 15_000) return
+  lastRouteFetchMs = now
+  try {
+    const { data } = await api.get(`/public/track/${encodeURIComponent(token)}/route`)
+    routeResult.value = data
+    routeError.value = null
+  } catch (e) {
+    if (apiStatus(e) === 422) {
+      routeResult.value = null
+      routeError.value = 'La ruta aparecerá cuando el repartidor comparta su ubicación.'
+    }
+  }
+}
 
 const step = computed(() => track.value?.status ?? 0)
 const statusTitle = computed(
@@ -109,6 +135,7 @@ async function load() {
     const { data } = await api.get(`/public/track/${encodeURIComponent(token)}`)
     track.value = data
     if (data.location) points.value = [data.location]
+    void loadRoute(true)
   } catch (e) {
     error.value =
       apiStatus(e) === 404
@@ -139,6 +166,7 @@ function connectWs() {
         if (msg.payload?.location) {
           track.value.location = msg.payload.location
           points.value = [msg.payload.location, ...points.value].slice(0, 50)
+          void loadRoute()
         }
       }
     } catch {
@@ -164,12 +192,3 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<style scoped>
-.map-placeholder {
-  background: repeating-linear-gradient(45deg, #faf7ef, #faf7ef 16px, #f3ecdc 16px, #f3ecdc 32px);
-  min-height: 220px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-</style>

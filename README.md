@@ -66,9 +66,19 @@ docker compose down -v
 Los valores por defecto del compose (contraseñas, `APP_KEY`, puertos) son
 **solo para desarrollo local** y se sobrescriben con variables de entorno o
 un `.env` en la raíz (ignorado por git): `MYSQL_PORT`, `MYSQL_PASSWORD`,
-`API_PORT`, `WEB_PORT`, `APP_KEY`, `VITE_GOOGLE_MAPS_API_KEY`, etc.
-Sin `VITE_GOOGLE_MAPS_API_KEY` la app levanta igual, pero las vistas de mapa
-muestran error hasta definirla.
+`API_PORT`, `WEB_PORT`, `APP_KEY`, `ORS_API_KEY`, etc.
+
+### Mapa y ruteo por calles (Fase 5)
+
+El mapa es MapLibre GL JS con estilo gratuito sin clave (OpenFreeMap,
+datos © OpenStreetMap contributors; `VITE_MAP_STYLE_URL` para cambiarlo).
+La ruta óptima por calles la calcula el backend (`RoutingService`):
+`ROUTING_PROVIDER=ors` usa OpenRouteService con `ORS_API_KEY` **solo en
+el servidor** (cuota gratuita 2.000 req/día; caché por pedido con
+recálculo solo si el repartidor se desvía >50 m o pasan >=30 s con
+movimiento, para proteger la cuota). Sin clave —o con
+`ROUTING_PROVIDER=osrm` (`OSRM_BASE_URL`, sin clave)— la ruta degrada a
+línea directa estimada (`degraded:true`) sin romper el mapa.
 
 ### Bridge (opcional, nunca por defecto)
 

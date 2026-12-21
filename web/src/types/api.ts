@@ -64,3 +64,21 @@ export interface Shift {
   startedAt: string
   vehicle: Vehicle | null
 }
+
+export interface Coord {
+  latitude: number
+  longitude: number
+}
+
+/** Ruta por calles (Fase 5): GeoJSON + distancia/ETA del backend. */
+export interface RouteResult {
+  geometry: { type: 'LineString'; coordinates: [number, number][] }
+  distanceMeters: number
+  durationSeconds: number
+  provider: 'ors' | 'osrm' | 'degraded'
+  degraded: boolean
+  updatedAt: string
+  origin: Coord
+  destination: Coord
+  cached: boolean
+}

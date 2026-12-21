@@ -4,8 +4,10 @@ WORKDIR /app
 # proxya /api/ y /ws/ hacia la API local (ver web/nginx.conf).
 ARG VITE_API_URL=
 ARG VITE_PUBLIC_TRACKING_WS_URL=
+ARG VITE_MAP_STYLE_URL=
 ENV VITE_API_URL=$VITE_API_URL
 ENV VITE_PUBLIC_TRACKING_WS_URL=$VITE_PUBLIC_TRACKING_WS_URL
+ENV VITE_MAP_STYLE_URL=$VITE_MAP_STYLE_URL
 # Workspaces npm: manifests de raíz + api + web para resolver el lockfile.
 COPY package.json package-lock.json ./
 COPY api/package.json ./api/
