@@ -1,79 +1,144 @@
-# Tracking Delivery Monorepo
+# LoboGo — tracking-delivery
 
-Arquitectura actualizada a **single source of truth** con Railway.
+Monorepo de LoboGo: tracking y gestión de entregas (pedidos, flota, depósitos,
+tracking público en vivo y app Android vía Capacitor).
 
-## Arquitectura nueva
-
-```text
-SQL Server corporativo (solo lectura)
-            |
-            v
-     Bridge local (ace bridge:run)
-            |
-            v
- Railway API + Railway MySQL (fuente unica)
-      |                           |
-      +---- Web (React/Vite) -----+
-      +---- App movil (Capacitor)-+
-```
+**Estado: Fase 0 — saneamiento del monorepo y entorno 100% local.**
+Railway no se toca ni se despliega en esta fase; todo se desarrolla y valida
+en local.
 
 ## Estructura
 
-- `api`: API AdonisJS (endpoint interno corporativo + dominio tracking).
-- `web`: frontend React + Vite + build para Capacitor Android.
-- `integrator`: legado (no es el flujo principal en la arquitectura nueva).
-- `docs`: documentación operativa.
-
-## Variables de entorno
-
-### Bridge local (`api/.env` en entorno local)
-
-- `SQLSERVER_*`: acceso a SADEV/SAFACT/SAITEMFAC.
-- `BRIDGE_RAILWAY_BASE_URL`: URL pública de Railway API.
-- `BRIDGE_RAILWAY_API_KEY`: API key enviada en `x-bridge-api-key`.
-- `BRIDGE_INTERVAL_SECONDS`: frecuencia de ejecución (default: 30).
-- `BRIDGE_PULL_LIMIT`: máximo de facturas por ciclo.
-- `BRIDGE_MAX_RETRIES`: máximo de reintentos por factura.
-
-### Railway (`api/.env.railway.example`)
-
-- `MYSQL_TRACKING_*`: MySQL de Railway.
-- `CORP_BRIDGE_API_KEY`: API key esperada para `POST /api/v1/internal/orders/from-corporate`.
-- `PUBLIC_TRACKING_WS_PORT`: websocket público.
-- `CORS_ORIGIN`: dominios permitidos (frontend desplegado + localhost dev).
-
-## Correr bridge local
-
-```powershell
-npm --workspace api run bridge
+```text
+.
+├── api/        API AdonisJS 7 + Lucid/MySQL (Node 24)
+│   ├── app/            controladores, modelos, servicios
+│   │   └── services/bridge_service.ts   Bridge ETL corporativo (ver abajo)
+│   ├── commands/bridge_run.ts           comando `node ace bridge:run`
+│   └── database/migrations/
+├── web/        Frontend React 19 + Vite; Capacitor Android en web/android/
+├── scripts/    check-repo.sh (saneamiento: secretos, migraciones, workspaces)
+└── docker-compose.yml   stack local: MySQL + API + Web
 ```
 
-Artefactos de ejecución del bridge:
+No hay workspaces `mobile` ni `integrator`: la app móvil es Capacitor dentro
+de `web/`, y el **bridge no es un paquete separado**, vive dentro del
+workspace `api` como comando Ace (`npm run dev:bridge`).
 
-- Cola de fallos: `_bridge_queue/failed_invoices.json`
-- Estado de sincronización: `_bridge_queue/state.json`
-- Log operativo: `api/storage/logs/bridge.log`
+## Requisitos
 
-## Deploy en Railway
+- Node.js **24** y npm 10+ (los Dockerfiles y CI usan Node 24).
+- Para el stack completo: Docker con Compose v2.
+- Sin Docker: un MySQL 8 local accesible.
 
-El deployment público usa el repo solo-`api` (según `api/DEPLOY_RAILWAY.md`):
+## Arranque local con Docker Compose (recomendado)
 
-1. Configurar variables de entorno Railway.
-2. Ejecutar migraciones al arranque (`RUN_MIGRATIONS_ON_BOOT=true`) o por comando.
-3. Verificar endpoint interno:
-   - `POST /api/v1/internal/orders/from-corporate`
-4. Verificar CORS y websocket para clientes web/móvil.
+```bash
+git clone https://github.com/Greimer29/tracking-delivery.git
+cd tracking-delivery
+docker compose up -d --build
+```
 
-## Frontend web y app móvil
+Eso levanta:
 
-Configurar siempre con Railway:
+| Servicio | URL / puerto | Notas |
+|----------|--------------|-------|
+| Web | http://localhost:8080 | nginx sirve la SPA y proxya `/api/` y `/ws/` a la API |
+| API | http://localhost:3333 | `GET /` responde `{"hello":"world"}`; migraciones al arrancar |
+| MySQL | `localhost:3306` | base `lobogo`, usuario `lobogo` (solo local) |
 
-- `web/.env`
-- `web/.env.production`
-- `web/.env.example`
+Verificar:
 
-Variables mínimas:
+```bash
+curl http://127.0.0.1:3333/
+docker compose ps
+docker compose logs -f api
+```
 
-- `VITE_API_BASE_URL=https://<tu-api-railway>`
-- `VITE_PUBLIC_TRACKING_WS_URL=wss://<tu-api-railway>/ws/public-tracking`
-- `VITE_CORPORATE_SYNC_ENABLED=false`
+Parar (conserva los datos de MySQL en el volumen `mysql_data`):
+
+```bash
+docker compose down
+# Borrar también los datos locales:
+docker compose down -v
+```
+
+Los valores por defecto del compose (contraseñas, `APP_KEY`, puertos) son
+**solo para desarrollo local** y se sobrescriben con variables de entorno o
+un `.env` en la raíz (ignorado por git): `MYSQL_PORT`, `MYSQL_PASSWORD`,
+`API_PORT`, `WEB_PORT`, `APP_KEY`, `VITE_GOOGLE_MAPS_API_KEY`, etc.
+Sin `VITE_GOOGLE_MAPS_API_KEY` la app levanta igual, pero las vistas de mapa
+muestran error hasta definirla.
+
+### Bridge (opcional, nunca por defecto)
+
+El bridge lee el SQL Server corporativo (SADEV/SAFACT/SAITEMFAC) y empuja
+pedidos a la API. Solo arranca con su profile y requiere `api/.env` local
+con `SQLSERVER_*` y `BRIDGE_*` (ver `api/.env.example`):
+
+```bash
+docker compose --profile bridge up -d bridge
+# o sin Docker:
+npm run dev:bridge
+```
+
+## Arranque local sin Docker
+
+```bash
+npm ci
+cp api/.env.example api/.env
+cd api && node ace generate:key   # pegar la clave en APP_KEY de api/.env
+cd ..
+# Ajustar MYSQL_TRACKING_* en api/.env a tu MySQL local y crear la base:
+#   CREATE DATABASE lobogo;  (y el usuario con permisos sobre ella)
+cd api && node ace migration:run && cd ..
+npm run dev        # API en :3333 + Web (Vite) en :5173
+```
+
+- Web dev: http://localhost:5173 (Vite proxya `/api` y `/ws` a la API local).
+- Solo API: `npm run dev:api` · Solo web: `npm run dev:web`.
+- La web no necesita `web/.env` en local (mismo origen por defecto); copia
+  `web/.env.example` solo para sobrescribir API/proxy/clave de Maps.
+
+## Validación
+
+```bash
+npm run check:repo   # sin secretos trackeados, migraciones sin duplicados
+npm run typecheck    # tsc --noEmit (api)
+npm test             # tests unitarios api (Japa)
+npm run build        # build api + web
+npm run lint:web     # deuda preexistente conocida (ver CI)
+npm run lint:api     # deuda preexistente conocida (ver CI)
+```
+
+CI (`.github/workflows/ci.yml`) es **solo validación**: check-repo, `npm ci`,
+typecheck, tests y builds. No publica imágenes ni despliega nada. Los lint
+se ejecutan como no bloqueantes hasta saldar la deuda preexistente.
+
+## Migraciones renombradas (Fase 0)
+
+Había dos prefijos de timestamp duplicados; se resolvieron renombrando el
+segundo archivo de cada par, preservando el orden de ejecución:
+
+- `1770000000000_add_transport_started_and_item_price.ts`
+  → `1770000000001_add_transport_started_and_item_price.ts`
+- `1770400000000_create_public_tracking_tables.ts`
+  → `1770400000001_create_public_tracking_tables.ts`
+
+Las migraciones afectadas son idempotentes (guardas `hasColumn`/`hasTable`),
+así que una base existente que vuelva a ejecutarlas por el cambio de nombre
+no rompe. En una base nueva, `migration:run` ejecuta todo desde cero.
+
+## Reglas del proyecto
+
+- Todos los commits, pushes y PRs con usuario `Greimer29` y correo
+  `greimerabelguzman29@gmail.com`.
+- Desarrollo y validación **100% en local**. Railway no se toca en esta fase.
+- Nunca commitear `.env` reales, dumps `.sql`, `.jks` ni
+  `keystore.properties` (lo verifica `scripts/check-repo.sh` en CI).
+- `_legacy_backup/` es copia local ignorada por git, no se versiona.
+
+## Documentación
+
+- `ARCHITECTURE.md` — arquitectura actual (local-first).
+- `docs/driver-tracking-fase-a.md` — estado de la Fase A de tracking GPS.
