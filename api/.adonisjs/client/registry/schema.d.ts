@@ -86,7 +86,20 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/sadev_controller').default['pedidos']>>>
     }
   }
-  'tracking.tracking_orders.sync': {
+  'tracking.tracking_orders.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/tracking/pedidos'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/tracking_orders').createManualTrackingOrderValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/tracking_orders').createManualTrackingOrderValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['store']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'tracking.tracking_order_erp.sync': {
     methods: ["POST"]
     pattern: '/api/v1/tracking/pedidos/sync'
     types: {
@@ -94,25 +107,25 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['sync']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['sync']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['sync']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_order_erp_controller').default['sync']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_order_erp_controller').default['sync']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_order_erp_controller').default['sync']>>>
     }
   }
-  'tracking.tracking_orders.claim': {
+  'tracking.tracking_order_lifecycle.claim': {
     methods: ["POST"]
     pattern: '/api/v1/tracking/pedidos/claim'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/tracking_orders').claimTrackingOrderValidator)>>
+      body: {}
       paramsTuple: []
       params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/tracking_orders').claimTrackingOrderValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['claim']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['claim']>>> | { status: 422; response: { errors: SimpleError[] } }
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['claim']>>> | { status: 422; response: { errors: SimpleError[] } }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['claim']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['claim']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['claim']>>>
     }
   }
-  'tracking.tracking_orders.complete': {
+  'tracking.tracking_order_lifecycle.complete': {
     methods: ["POST"]
     pattern: '/api/v1/tracking/pedidos/complete'
     types: {
@@ -120,12 +133,12 @@ export interface Registry {
       paramsTuple: []
       params: {}
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['complete']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['complete']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['complete']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['complete']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['complete']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['complete']>>>
     }
   }
-  'tracking.tracking_orders.publish_location': {
+  'tracking.tracking_order_location.publish_location': {
     methods: ["POST"]
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/location'
     types: {
@@ -133,38 +146,38 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { numeroDocumento: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['publishLocation']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['publishLocation']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['publishLocation']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['publishLocation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['publishLocation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['publishLocation']>>>
     }
   }
-  'tracking.tracking_orders.update_transport_reaction': {
+  'tracking.tracking_order_lifecycle.update_transport_reaction': {
     methods: ["PATCH"]
     pattern: '/api/v1/tracking/pedidos/transport-reaction'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/tracking_orders').updateTransportReactionValidator)>>
+      body: {}
       paramsTuple: []
       params: {}
-      query: ExtractQuery<InferInput<(typeof import('#validators/tracking_orders').updateTransportReactionValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateTransportReaction']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateTransportReaction']>>> | { status: 422; response: { errors: SimpleError[] } }
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateTransportReaction']>>> | { status: 422; response: { errors: SimpleError[] } }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['updateTransportReaction']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['updateTransportReaction']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['updateTransportReaction']>>>
     }
   }
-  'tracking.tracking_orders.update_destination': {
+  'tracking.tracking_order_location.update_destination': {
     methods: ["PATCH"]
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/destination'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/tracking_orders').updateDestinationValidator)>>
+      body: {}
       paramsTuple: [ParamValue]
       params: { numeroDocumento: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/tracking_orders').updateDestinationValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateDestination']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateDestination']>>> | { status: 422; response: { errors: SimpleError[] } }
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['updateDestination']>>> | { status: 422; response: { errors: SimpleError[] } }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['updateDestination']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['updateDestination']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['updateDestination']>>>
     }
   }
-  'tracking.tracking_orders.destroy_transport_observation': {
+  'tracking.tracking_order_lifecycle.destroy_transport_observation': {
     methods: ["DELETE"]
     pattern: '/api/v1/tracking/pedidos/transport-observations/:id'
     types: {
@@ -172,12 +185,12 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { id: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['destroyTransportObservation']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['destroyTransportObservation']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['destroyTransportObservation']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['destroyTransportObservation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['destroyTransportObservation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['destroyTransportObservation']>>>
     }
   }
-  'tracking.tracking_orders.list_transport_observations': {
+  'tracking.tracking_order_lifecycle.list_transport_observations': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/transport-observations'
     types: {
@@ -185,22 +198,22 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { numeroDocumento: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['listTransportObservations']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['listTransportObservations']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['listTransportObservations']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['listTransportObservations']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['listTransportObservations']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['listTransportObservations']>>>
     }
   }
-  'tracking.tracking_orders.store_transport_observation': {
+  'tracking.tracking_order_lifecycle.store_transport_observation': {
     methods: ["POST"]
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/transport-observations'
     types: {
-      body: ExtractBody<InferInput<(typeof import('#validators/tracking_orders').storeTransportObservationValidator)>>
+      body: {}
       paramsTuple: [ParamValue]
       params: { numeroDocumento: ParamValue }
-      query: ExtractQuery<InferInput<(typeof import('#validators/tracking_orders').storeTransportObservationValidator)>>
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['storeTransportObservation']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['storeTransportObservation']>>> | { status: 422; response: { errors: SimpleError[] } }
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['storeTransportObservation']>>> | { status: 422; response: { errors: SimpleError[] } }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['storeTransportObservation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['storeTransportObservation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_order_lifecycle_controller').default['storeTransportObservation']>>>
     }
   }
   'tracking.tracking_orders.index': {
@@ -229,7 +242,7 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['dashboard']>>>
     }
   }
-  'tracking.tracking_orders.preview_destination': {
+  'tracking.tracking_order_location.preview_destination': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/destination-preview'
     types: {
@@ -237,12 +250,12 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { numeroDocumento: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['previewDestination']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['previewDestination']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['previewDestination']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['previewDestination']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['previewDestination']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['previewDestination']>>>
     }
   }
-  'tracking.tracking_orders.live_location': {
+  'tracking.tracking_order_location.live_location': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/tracking/pedidos/:numeroDocumento/live-location'
     types: {
@@ -250,9 +263,9 @@ export interface Registry {
       paramsTuple: [ParamValue]
       params: { numeroDocumento: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['liveLocation']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['liveLocation']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['liveLocation']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['liveLocation']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['liveLocation']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_order_location_controller').default['liveLocation']>>>
     }
   }
   'tracking.public_tracking.timeline_by_document': {
@@ -448,6 +461,58 @@ export interface Registry {
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
+    }
+  }
+  'admin.admin_erp_config.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/admin/erp-config'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['show']>>>
+    }
+  }
+  'admin.admin_erp_config.update': {
+    methods: ["PUT"]
+    pattern: '/api/v1/admin/erp-config'
+    types: {
+      body: ExtractBody<InferInput<(typeof import('#validators/tracking_orders').updateErpConfigValidator)>>
+      paramsTuple: []
+      params: {}
+      query: ExtractQuery<InferInput<(typeof import('#validators/tracking_orders').updateErpConfigValidator)>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['update']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['update']>>> | { status: 422; response: { errors: SimpleError[] } }
+    }
+  }
+  'admin.admin_erp_config.rotate_bridge_key': {
+    methods: ["POST"]
+    pattern: '/api/v1/admin/erp-config/rotate-bridge-key'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['rotateBridgeKey']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['rotateBridgeKey']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['rotateBridgeKey']>>>
+    }
+  }
+  'admin.admin_erp_config.test_connection': {
+    methods: ["POST"]
+    pattern: '/api/v1/admin/erp-config/test-connection'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['testConnection']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['testConnection']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_erp_config_controller').default['testConnection']>>>
     }
   }
   'fleet.fleet.stats': {
