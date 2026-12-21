@@ -216,3 +216,30 @@ Un admin puede cambiar el modo en **Configurar ERP**
 
 El estado de sincronización (`lastSyncAt`, `lastError`, `syncCount`)
 se registra en la configuración con cada ingesta del bridge.
+
+## Flota, combustible, turnos y reportes (Fase 3)
+
+- **Vehículos** con `tankCapacityLiters`, `currentFuelLiters` y
+  `avgConsumptionKmPerLiter` (alta/edición admin). Los endpoints de
+  flota exponen `fuelPercent` (null si no hay capacidad configurada) y
+  `lowFuel` (umbral `FUEL_LOW_THRESHOLD_PERCENT`, default 20%).
+- **Recarga**: gasto `gasolina` con `litersAdded`, o `amount /
+  pricePerLiter`, o `fullTankReset` para calibrar al 100%. El nivel se
+  mantiene en `[0, capacidad]` y cada movimiento queda en
+  `vehicle_fuel_logs` (recarga, consumo, calibración, inicial).
+  Calibración manual: `POST /fleet/vehicles/:id/fuel-calibration`
+  (admin/supervisor, por litros o porcentaje).
+- **Consumo por delivery**: al completar, distancia GPS filtrada de
+  los puntos publicados (haversine, sin duplicados ni saltos
+  imposibles) o estimación origen→destino ×1.3 si no hay GPS;
+  `liters = distanceKm / avgConsumptionKmPerLiter`, piso en 0.
+- **Turno obligatorio**: `claim` exige turno abierto con vehículo;
+  sin turno devuelve `409`. El pedido persiste `shift_id` y
+  `vehicle_id` para trazabilidad empleado ↔ vehículo ↔ pedido.
+- **Reportes** (admin/supervisor, filtros `from`/`to` ISO,
+  `employee_id`, `vehicle_id`; default últimos 30 días):
+  `GET /admin/reports/employees|vehicles|shifts`. Desempeño con
+  tiempos facturación→entrega y claim→entrega, materiales
+  transportados y score auditable
+  `clamp(100 + 2·positivas − 10·negativas, 0, 100)`
+  (positivas: like/love/care; negativas: sad/angry).
