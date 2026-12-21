@@ -1,3 +1,4 @@
+import bridgeQueueService from '#services/bridge_queue_service'
 import type { PedidoCompuesto } from '#services/sadev_service'
 import saDevService from '#services/sadev_service'
 import env from '#start/env'
@@ -5,20 +6,7 @@ import app from '@adonisjs/core/services/app'
 import { DateTime } from 'luxon'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
-type FailedInvoiceRow = {
-  invoice: PedidoCompuesto
-  attemptCount: number
-  nextAttemptAt: string
-  lastError: string
-}
-
-type BridgeState = {
-  lastSuccessfulSyncAt: string | null
-}
-
 const BRIDGE_DIR = app.makePath('_bridge_queue')
-const FAILED_QUEUE_PATH = app.makePath('_bridge_queue', 'failed_invoices.json')
-const STATE_PATH = app.makePath('_bridge_queue', 'state.json')
 const LOG_PATH = app.makePath('storage', 'logs', 'bridge.log')
 
 class BridgeService {
@@ -37,19 +25,7 @@ class BridgeService {
     await writeFile(LOG_PATH, current + line, 'utf8')
   }
 
-  private async readJsonFile<T>(path: string, fallback: T): Promise<T> {
-    try {
-      const raw = await readFile(path, 'utf8')
-      return JSON.parse(raw) as T
-    } catch {
-      return fallback
-    }
-  }
 
-  private async writeJsonFile(path: string, payload: unknown) {
-    await this.ensureBridgeDirs()
-    await writeFile(path, `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
-  }
 
   private maxRetries() {
     const value = env.get('BRIDGE_MAX_RETRIES')
@@ -75,23 +51,9 @@ class BridgeService {
     return env.get('BRIDGE_RAILWAY_API_KEY')?.trim() || ''
   }
 
-  private async readState(): Promise<BridgeState> {
-    return this.readJsonFile<BridgeState>(STATE_PATH, {
-      lastSuccessfulSyncAt: null,
-    })
-  }
 
-  private async saveState(state: BridgeState) {
-    await this.writeJsonFile(STATE_PATH, state)
-  }
 
-  private async readFailedQueue() {
-    return this.readJsonFile<FailedInvoiceRow[]>(FAILED_QUEUE_PATH, [])
-  }
 
-  private async saveFailedQueue(rows: FailedInvoiceRow[]) {
-    await this.writeJsonFile(FAILED_QUEUE_PATH, rows)
-  }
 
   private backoffSeconds(attemptCount: number) {
     // 1s, 2s, 4s, 8s, 16s, 32s
@@ -99,9 +61,9 @@ class BridgeService {
   }
 
   async fetchPendingInvoicesFromSqlServer(): Promise<PedidoCompuesto[]> {
-    const state = await this.readState()
+    const lastSuccessfulSyncAt = await bridgeQueueService.getMeta('lastSuccessfulSyncAt')
     await this.writeLog(
-      `fetchPendingInvoicesFromSqlServer start lastSuccessfulSyncAt=${state.lastSuccessfulSyncAt ?? 'null'}`
+      `fetchPendingInvoicesFromSqlServer start lastSuccessfulSyncAt=${lastSuccessfulSyncAt ?? 'null'}`
     )
 
     const rows = await saDevService.listPedidosCompuestos({
@@ -171,29 +133,17 @@ class BridgeService {
     await this.markSadevAsSynced(invoice)
   }
 
-  private upsertQueueRow(queue: FailedInvoiceRow[], row: FailedInvoiceRow) {
-    const index = queue.findIndex(
-      (item) => item.invoice.numeroDocumento === row.invoice.numeroDocumento
-    )
-    if (index === -1) {
-      queue.push(row)
-      return
-    }
-    queue[index] = row
-  }
 
   async handleRetry(invoice: PedidoCompuesto, error: unknown, attemptCount = 1) {
     const message = error instanceof Error ? error.message : String(error)
     const nextAttemptAt = DateTime.now().plus({ seconds: this.backoffSeconds(attemptCount) }).toISO()!
 
-    const queue = await this.readFailedQueue()
-    this.upsertQueueRow(queue, {
-      invoice,
+    await bridgeQueueService.enqueue(
+      invoice as unknown as { numeroDocumento: string } & Record<string, unknown>,
       attemptCount,
       nextAttemptAt,
-      lastError: message,
-    })
-    await this.saveFailedQueue(queue)
+      message
+    )
 
     await this.writeLog(
       `handleRetry queued numeroDocumento=${invoice.numeroDocumento} attempts=${attemptCount} nextAttemptAt=${nextAttemptAt} error=${message}`
@@ -201,49 +151,43 @@ class BridgeService {
   }
 
   private async processQueue() {
-    const now = DateTime.now()
     const maxRetries = this.maxRetries()
-    const queue = await this.readFailedQueue()
-    const keep: FailedInvoiceRow[] = []
-
-    for (const row of queue) {
-      const due = DateTime.fromISO(row.nextAttemptAt)
-      if (!due.isValid || due > now) {
-        keep.push(row)
-        continue
-      }
-
+    const due = await bridgeQueueService.due()
+    for (const row of due) {
+      const invoice = row.invoice as unknown as PedidoCompuesto
       if (row.attemptCount > maxRetries) {
+        await bridgeQueueService.markFailure(
+          row.numeroDocumento,
+          row.attemptCount,
+          row.nextRetryAt,
+          row.lastError ?? 'max_retries',
+          true
+        )
         await this.writeLog(
-          `processQueue drop numeroDocumento=${row.invoice.numeroDocumento} attempts=${row.attemptCount} reason=max_retries`
+          `processQueue dead numeroDocumento=${row.numeroDocumento} attempts=${row.attemptCount} reason=max_retries`
         )
         continue
       }
-
       try {
-        await this.pushAndMarkSynced(row.invoice)
+        await this.pushAndMarkSynced(invoice)
+        await bridgeQueueService.markSuccess(row.numeroDocumento)
       } catch (error) {
         const nextAttempt = row.attemptCount + 1
-        if (nextAttempt > maxRetries) {
-          await this.writeLog(
-            `processQueue exhausted numeroDocumento=${row.invoice.numeroDocumento} attempts=${nextAttempt}`
-          )
-          continue
-        }
+        const message = error instanceof Error ? error.message : String(error)
+        const dead = nextAttempt > maxRetries
         const nextRetryAt = DateTime.now().plus({ seconds: this.backoffSeconds(nextAttempt) }).toISO()!
-        keep.push({
-          invoice: row.invoice,
-          attemptCount: nextAttempt,
-          nextAttemptAt: nextRetryAt,
-          lastError: error instanceof Error ? error.message : String(error),
-        })
+        await bridgeQueueService.markFailure(
+          row.numeroDocumento,
+          nextAttempt,
+          nextRetryAt,
+          message,
+          dead
+        )
         await this.writeLog(
-          `processQueue retry numeroDocumento=${row.invoice.numeroDocumento} attempts=${nextAttempt} nextAttemptAt=${nextRetryAt}`
+          `processQueue ${dead ? 'exhausted' : 'retry'} numeroDocumento=${row.numeroDocumento} attempts=${nextAttempt} nextAttemptAt=${nextRetryAt}`
         )
       }
     }
-
-    await this.saveFailedQueue(keep)
   }
 
   async runCycle() {
@@ -259,9 +203,7 @@ class BridgeService {
       }
     }
 
-    await this.saveState({
-      lastSuccessfulSyncAt: DateTime.now().toISO(),
-    })
+    await bridgeQueueService.setMeta('lastSuccessfulSyncAt', DateTime.now().toISO()!)
     await this.writeLog(`runCycle complete sent=${sent} fetched=${invoices.length}`)
 
     return {
