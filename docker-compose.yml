@@ -63,6 +63,12 @@ services:
       MYSQL_TRACKING_SSL: "false"
       # Red interna del compose (sin TLS): necesario para caching_sha2_password de MySQL 8.
       MYSQL_TRACKING_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
+      # Solo local; generar una real con `openssl rand -base64 32`.
+      PUBLIC_TOKEN_ENCRYPTION_KEY: ${PUBLIC_TOKEN_ENCRYPTION_KEY:-bG9ib2dvLWxvY2FsLWRldi1rZXktMzItYnl0ZXMhISE=}
+      PUBLIC_TOKEN_TTL_HOURS: ${PUBLIC_TOKEN_TTL_HOURS:-24}
+      PUBLIC_TOKEN_DELIVERED_GRACE_HOURS: ${PUBLIC_TOKEN_DELIVERED_GRACE_HOURS:-2}
+      PUBLIC_RATE_LIMIT_MAX: ${PUBLIC_RATE_LIMIT_MAX:-60}
+      PUBLIC_RATE_LIMIT_WINDOW_MS: ${PUBLIC_RATE_LIMIT_WINDOW_MS:-60000}
       RUN_MIGRATIONS_ON_BOOT: "true"
       RUN_DEMO_SEED_ON_BOOT: ${RUN_DEMO_SEED_ON_BOOT:-false}
     ports:

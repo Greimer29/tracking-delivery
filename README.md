@@ -3,9 +3,9 @@
 Monorepo de LoboGo: tracking y gestión de entregas (pedidos, flota, depósitos,
 tracking público en vivo y app Android vía Capacitor).
 
-**Estado: Fase 0 — saneamiento del monorepo y entorno 100% local.**
-Railway no se toca ni se despliega en esta fase; todo se desarrolla y valida
-en local.
+**Estado: Fase 1 — seguridad, roles y tokens públicos cifrados** (sobre la
+Fase 0 de saneamiento). Railway no se toca ni se despliega en esta fase;
+todo se desarrolla y valida en local.
 
 ## Estructura
 
@@ -105,7 +105,7 @@ npm run dev        # API en :3333 + Web (Vite) en :5173
 ```bash
 npm run check:repo   # sin secretos trackeados, migraciones sin duplicados
 npm run typecheck    # tsc --noEmit (api)
-npm test             # tests unitarios api (Japa)
+npm test             # tests unitarios + funcionales api (Japa, SQLite de test)
 npm run build        # build api + web
 npm run lint:web     # deuda preexistente conocida (ver CI)
 npm run lint:api     # deuda preexistente conocida (ver CI)
@@ -142,3 +142,47 @@ no rompe. En una base nueva, `migration:run` ejecuta todo desde cero.
 
 - `ARCHITECTURE.md` — arquitectura actual (local-first).
 - `docs/driver-tracking-fase-a.md` — estado de la Fase A de tracking GPS.
+
+## Seguridad y enlace público (Fase 1)
+
+- **Roles**: `/api/v1/admin/*` exige rol `admin` (middleware de rol);
+  datos corporativos crudos (`/tracking/sadev*`) y gestión del enlace
+  público exigen `admin`/`supervisor`. Toda ruta autenticada exige cuenta
+  aprobada. El seeder demo se bloquea en `NODE_ENV=production` y su
+  contraseña sale solo de `DEMO_USER_PASSWORD` (env local).
+- **Enlace público cifrado**: ya no existe acceso público por
+  `numeroDocumento` ni métricas públicas. El cliente final sigue su pedido
+  con un token opaco cifrado AES-256-GCM (`v1.<iv>.<ct>.<tag>`), revocable
+  al instante (en BD solo vive su SHA-256 en `tracking_public_tokens`).
+
+```bash
+# 1) Clave dedicada (una por entorno, nunca versionada):
+openssl rand -base64 32   # pegar en PUBLIC_TOKEN_ENCRYPTION_KEY de api/.env
+
+# 2) Emitir el enlace de un pedido (admin/supervisor, con su access token):
+curl -X POST http://127.0.0.1:3333/api/v1/tracking/pedidos/<numeroDocumento>/public-token \
+  -H "Authorization: Bearer <access-token>"
+# -> { token, path: "/api/v1/public/track/<token>", expiresAt }
+# Emitir uno nuevo revoca el anterior (un solo enlace vigente por pedido).
+
+# 3) El cliente consulta sin cuenta (rate limiting por IP):
+curl http://127.0.0.1:3333/api/v1/public/track/<token>
+curl http://127.0.0.1:3333/api/v1/public/track/<token>/location
+curl http://127.0.0.1:3333/api/v1/public/track/<token>/timeline
+
+# 4) Revocar al instante:
+curl -X DELETE http://127.0.0.1:3333/api/v1/tracking/pedidos/<numeroDocumento>/public-token \
+  -H "Authorization: Bearer <access-token>"
+```
+
+- El WebSocket `/ws/public-tracking` exige suscripción autorizada:
+  `{type:"subscribe", token:"<token público>"}` (o `?token=` en el
+  handshake) para el cliente final, aislado a su pedido y con payload
+  saneado; el panel interno se suscribe con su access token.
+- Expiración: `PUBLIC_TOKEN_TTL_HOURS` (default 24) y
+  `PUBLIC_TOKEN_DELIVERED_GRACE_HOURS` (default 2) tras la entrega.
+  No hay columna `delivered_at`: la entrega es `status=2` y el momento se
+  toma de `sadev_completed_pushed_at` o `updated_at`.
+- Rate limiting público por IP: `PUBLIC_RATE_LIMIT_MAX` (default 60) por
+  `PUBLIC_RATE_LIMIT_WINDOW_MS` (default 60000), store en memoria
+  (una sola instancia de API).
