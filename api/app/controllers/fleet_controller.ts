@@ -5,6 +5,7 @@ import { applyQueueOrderForList } from '#services/tracking_orders_queue_order'
 import User from '#models/user'
 import Vehicle, { VEHICLE_STATUSES } from '#models/vehicle'
 import VehicleExpense, { VEHICLE_EXPENSE_TYPES } from '#models/vehicle_expense'
+import VehicleFuelLog from '#models/vehicle_fuel_log'
 import vehicleFuelService, { serializeVehicleFuel } from '#services/vehicle_fuel_service'
 import {
   createVehicleExpenseValidator,
@@ -468,6 +469,52 @@ export default class FleetController {
         litersAfter: result.after,
         ...serializeVehicleFuel(vehicle),
       },
+    })
+  }
+
+
+  /**
+   * Historial de movimientos de combustible (Fase 4: la UI lo necesita y
+   * ningún endpoint lo exponía). Admin/supervisor cualquiera; driver solo
+   * el vehículo de su turno activo, igual que el panel.
+   */
+  async fuelLogs({ auth, params, request, response }: HttpContext) {
+    const user = auth.getUserOrFail() as User
+    const id = Number(params.id)
+    if (!Number.isFinite(id) || id < 1) {
+      return response.badRequest({ message: 'ID inválido' })
+    }
+    if (user.isDriver) {
+      const shift = await DriverShift.query().where('userId', user.id).whereNull('endedAt').first()
+      if (!shift || Number(shift.vehicleId) !== id) {
+        return response.forbidden({
+          message: 'Solo puedes ver el combustible de la motocarrucha de tu turno activo',
+        })
+      }
+    }
+    const vehicle = await Vehicle.find(id)
+    if (!vehicle) return response.notFound({ message: 'Motocarrucha no encontrada' })
+    const limit = Math.min(200, Math.max(1, Number(request.input('limit', 50)) || 50))
+    const logs = await VehicleFuelLog.query()
+      .where('vehicleId', id)
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .limit(limit)
+    return response.ok({
+      vehicle: { id: vehicle.id, code: vehicle.code, name: vehicle.name, ...serializeVehicleFuel(vehicle) },
+      logs: logs.map((log) => ({
+        id: log.id,
+        type: log.type,
+        litersDelta: Number(log.litersDelta),
+        litersBefore: Number(log.litersBefore),
+        litersAfter: Number(log.litersAfter),
+        distanceKm: log.distanceKm === null ? null : Number(log.distanceKm),
+        orderId: log.orderId,
+        expenseId: log.expenseId,
+        shiftId: log.shiftId,
+        note: log.note,
+        createdAt: log.createdAt.toISO(),
+      })),
     })
   }
 

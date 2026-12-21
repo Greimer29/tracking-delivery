@@ -175,6 +175,7 @@ router
         router.patch('vehicles/:id/status', [FleetController, 'updateVehicleStatus'])
         router.patch('vehicles/:id', [FleetController, 'updateVehicle'])
         router.post('vehicles/:id/fuel-calibration', [FleetController, 'fuelCalibration'])
+        router.get('vehicles/:id/fuel-logs', [FleetController, 'fuelLogs'])
         router.post('vehicles', [FleetController, 'createVehicle'])
         router.post('expenses', [FleetController, 'createExpense'])
       })
