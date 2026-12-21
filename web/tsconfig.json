@@ -1,0 +1,42 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "app/*": [
+        "./*"
+      ],
+      "assets/*": [
+        "./src/assets/*"
+      ],
+      "boot/*": [
+        "./src/boot/*"
+      ],
+      "components/*": [
+        "./src/components/*"
+      ],
+      "layouts/*": [
+        "./src/layouts/*"
+      ],
+      "pages/*": [
+        "./src/pages/*"
+      ],
+      "src/*": [
+        "./src/*"
+      ],
+      "stores/*": [
+        "./src/stores/*"
+      ]
+    }
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    "android"
+  ],
+  "extends": "./.quasar/tsconfig.json",
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.vue",
+    "quasar.config.ts",
+    "capacitor.config.ts"
+  ]
+}

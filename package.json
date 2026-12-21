@@ -17,7 +17,7 @@
     "build:web": "npm --workspace web run build",
     "build:web:android": "npm --workspace web run build:android",
     "open:web:android": "npm --workspace web run cap:open:android",
-    "typecheck": "npm --workspace api run typecheck",
+    "typecheck": "npm --workspace api run typecheck && npm --workspace web run typecheck",
     "test": "npm --workspace api run test",
     "lint": "npm --workspace api run lint && npm --workspace web run lint",
     "lint:api": "npm --workspace api run lint",

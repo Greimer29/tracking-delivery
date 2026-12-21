@@ -30,11 +30,9 @@ jobs:
         run: npm test
       - name: Build API
         run: npm run build:api
-      # Deuda preexistente (Fase 0, 2026-12-21): lint web = 26 errores,
-      # lint api = 54 errores. Se ejecutan y quedan visibles en el log,
-      # pero no bloquean hasta que se salde la deuda en una fase propia.
-      - name: Lint web (deuda preexistente, no bloqueante)
-        continue-on-error: true
+      # Lint web bloqueante desde Fase 4 (Quasar nuevo, sin deuda).
+      # Lint api: deuda preexistente (54 errores, Fase 0), no bloqueante.
+      - name: Lint web
         run: npm run lint:web
       - name: Lint api (deuda preexistente, no bloqueante)
         continue-on-error: true

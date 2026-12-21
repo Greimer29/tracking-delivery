@@ -88,8 +88,7 @@ services:
       dockerfile: web/Dockerfile
       args:
         # Vacío = mismo origen; nginx proxya /api/ y /ws/ hacia la API local.
-        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
-        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+        VITE_API_URL: ${VITE_API_URL:-}
     restart: unless-stopped
     depends_on:
       api:
