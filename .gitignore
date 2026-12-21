@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Local backups and editor/agent config
+_legacy_backup/
+.cursor/
+
+# Environment files (real secrets) - keep examples and test config
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+!.env.railway.example
+!**/.env.railway.example
+!.env.test
+!**/.env.test
+
+# Database dumps
+*.sql
+
+# Signing keys / certificates
+*.jks
+*.keystore
+keystore.properties
+*.pem
+*.key
+
+# Logs
+bridge.log
+*.log
+
+# Build outputs
+dist/
+build/
+.gradle/
+**/local.properties

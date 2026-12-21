@@ -1,0 +1,11 @@
+**/node_modules
+**/.git
+**/.expo
+**/dist
+**/build
+# No subir credenciales al daemon de build; web/.env sí debe entrar (Vite embebe VITE_* en el build).
+api/.env
+/.env
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

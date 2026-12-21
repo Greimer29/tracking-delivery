@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "c53c436a-82c9-4481-ab95-fb5ff6ef2c8f"
+      }
+    },
+    "android": {
+      "package": "com.lobo.trackingdelivery"
+    }
+  }
+}

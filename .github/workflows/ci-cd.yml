@@ -1,0 +1,74 @@
+name: CI-CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Validate workspace files
+        run: |
+          test -f package.json
+          test -f api/.env.example
+          test -f web/.env.example
+          test -f mobile/.env.example
+      - name: Install dependencies
+        run: npm ci
+      - name: Build web
+        run: npm --workspace web run build
+
+  docker-publish:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != ''
+    needs: validate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: api/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/tracking-api:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/tracking-api:${{ github.sha }}
+      - name: Build and push web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: web/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/tracking-web:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/tracking-web:${{ github.sha }}
+      - name: Build and push integrator image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: integrator/Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/tracking-integrator:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/tracking-integrator:${{ github.sha }}
+
+  railway-deploy:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && secrets.RAILWAY_DEPLOY_HOOK_API != ''
+    needs: docker-publish
+    steps:
+      - name: Trigger Railway deploy
+        run: curl -fsSL -X POST "${{ secrets.RAILWAY_DEPLOY_HOOK_API }}"

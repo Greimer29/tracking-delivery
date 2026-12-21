@@ -3,6 +3,13 @@ import { Link, useParams } from 'react-router-dom'
 import { apiFetch } from '../lib/api'
 import { extractLatLngFromGoogleMapsLink } from '../lib/googleMapsLink.js'
 import { getGoogleMapsApiKey, loadGoogleMapsApi } from '../lib/googleMapsLoader.js'
+import {
+  distanceMeters,
+  filterTimelinePoints,
+  projectPointOnPolyline,
+  shouldAcceptGpsPoint,
+  splitRouteByProgress,
+} from '../lib/mapTrackingGeo.js'
 import { getSyncedNowMs } from '../lib/serverTime.js'
 import './order-live-map.css'
 
@@ -11,6 +18,15 @@ const MY_LOCATION_RADIUS_KM = 0.5
 /** Si la geolocalización no responde a tiempo, centrar en la última ubicación del pedido (si existe). */
 const GEO_FALLBACK_MS = 10_000
 const ORDER_FALLBACK_RADIUS_KM = 0.5
+const MAX_ROUTE_SNAP_METERS = 80
+const MARKER_MOVE_IGNORE_METERS_LITE = 8
+const MARKER_MOVE_IGNORE_METERS_FULL = 4
+const AUTO_PAN_MIN_MOVE_METERS_LITE = 14
+const AUTO_PAN_MIN_MOVE_METERS_FULL = 8
+const GPS_MAX_ACCURACY_METERS = Math.max(10, Number(import.meta.env.VITE_GPS_MAX_ACCURACY_M ?? 40))
+const MAP_AUTO_LOCATE = ['1', 'true', 'yes', 'on'].includes(
+  String(import.meta.env.VITE_MAP_AUTO_LOCATE ?? 'false').trim().toLowerCase()
+)
 
 /**
  * WebSocket de tracking en vivo (mismo host que la web en LAN; puerto = API de realtime).
@@ -59,6 +75,20 @@ function toLatLng(location) {
   const lng = Number(location.longitude)
   if (!isPlausibleLatLng(lat, lng)) return null
   return { lat, lng }
+}
+
+function toTrackingPoint(location) {
+  const point = toLatLng(location)
+  if (!point) return null
+  const accuracy = Number(location?.accuracyMeters ?? location?.accuracy)
+  const speed = Number(location?.speedMps ?? location?.speed)
+  return {
+    ...point,
+    recordedAt: location?.recordedAt ?? null,
+    accuracyMeters: Number.isFinite(accuracy) ? accuracy : null,
+    speedMps: Number.isFinite(speed) ? speed : null,
+    timestampMs: Date.parse(String(location?.recordedAt ?? location?.timestamp ?? location?.time ?? '')),
+  }
 }
 
 function fitMapToRadiusKm(map, google, point, radiusKm = MY_LOCATION_RADIUS_KM) {
@@ -111,60 +141,6 @@ function formatRelativeSince(iso, nowMs) {
   if (diffH < 48) return `Hace ${diffH} h`
   const diffD = Math.floor(diffH / 24)
   return `Hace ${diffD} d`
-}
-
-function haversineKm(a, b) {
-  if (!a || !b) return 0
-  const toRad = (deg) => (deg * Math.PI) / 180
-  const r = 6371
-  const dLat = toRad(b.lat - a.lat)
-  const dLng = toRad(b.lng - a.lng)
-  const s1 =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2)
-  const s2 = 2 * Math.atan2(Math.sqrt(s1), Math.sqrt(1 - s1))
-  return r * s2
-}
-
-function projectPointProgressOnPath(points, point) {
-  if (!Array.isArray(points) || points.length < 2 || !point) return null
-  let totalKm = 0
-  let bestDistanceSq = Number.POSITIVE_INFINITY
-  let bestTravelledKm = 0
-
-  for (let i = 1; i < points.length; i += 1) {
-    const a = points[i - 1]
-    const b = points[i]
-    const abx = b.lng - a.lng
-    const aby = b.lat - a.lat
-    const apx = point.lng - a.lng
-    const apy = point.lat - a.lat
-    const abLenSq = abx * abx + aby * aby
-    const tRaw = abLenSq > 0 ? (apx * abx + apy * aby) / abLenSq : 0
-    const t = Math.max(0, Math.min(1, tRaw))
-    const proj = {
-      lat: a.lat + aby * t,
-      lng: a.lng + abx * t,
-    }
-    const distanceSq = (point.lat - proj.lat) ** 2 + (point.lng - proj.lng) ** 2
-    const segmentKm = haversineKm(a, b)
-    if (distanceSq < bestDistanceSq) {
-      bestDistanceSq = distanceSq
-      bestTravelledKm = totalKm + segmentKm * t
-    }
-    totalKm += segmentKm
-  }
-
-  if (totalKm <= 0) return null
-  const travelledKm = Math.max(0, Math.min(totalKm, bestTravelledKm))
-  const remainingKm = Math.max(0, totalKm - travelledKm)
-  const progressPct = Math.max(0, Math.min(100, (travelledKm / totalKm) * 100))
-  return {
-    travelledKm,
-    remainingKm,
-    totalKm,
-    progressPct,
-  }
 }
 
 function statusPillLabel(status) {
@@ -238,6 +214,10 @@ function OlmMapRouteLegend({ variant = 'map' }) {
         <i className="olm-map-legend__dot is-vehicle" aria-hidden />
         Unidad
       </span>
+      <span className="olm-map-legend__item">
+        <i className="olm-map-legend__dot is-me" aria-hidden />
+        Mi ubicación
+      </span>
     </div>
   )
 }
@@ -280,14 +260,15 @@ export default function OrderLiveMapPage() {
   const myMarkerRef = useRef(null)
   const routeRef = useRef(null)
   const plannedRouteRef = useRef(null)
+  const plannedDoneRouteRef = useRef(null)
   const directionsRendererRef = useRef(null)
   const routeAnimRef = useRef(0)
   const markerAnimFrameRef = useRef(0)
+  const lastAutoPanPointRef = useRef(null)
   const myWatchIdRef = useRef(null)
   const autoLocateRunRef = useRef(false)
   const mapHostRef = useRef(null)
   const googleApiKey = useMemo(() => getGoogleMapsApiKey(), [])
-  const autoLocateRequestedRef = useRef(false)
   const geoFallbackTimerRef = useRef(null)
   const geoSessionPendingRef = useRef(false)
   const orderFallbackPointRef = useRef(null)
@@ -345,10 +326,28 @@ export default function OrderLiveMapPage() {
     return () => window.clearInterval(id)
   }, [])
 
-  /** Último punto del historial; respaldo en mapa si aún no hay señal en vivo. */
+  const trackingFilterOptions = useMemo(
+    () => ({
+      maxAccuracyMeters: GPS_MAX_ACCURACY_METERS,
+      baseMinDistanceMeters: 12,
+      movingMinDistanceMeters: 10,
+      movingMinIntervalMs: 5000,
+      stationaryMinDistanceMeters: 20,
+      stationaryMinIntervalMs: 15000,
+      stationarySpeedMps: 0.5,
+    }),
+    []
+  )
+
+  const filteredTimelinePoints = useMemo(
+    () => filterTimelinePoints(timelinePoints, trackingFilterOptions),
+    [timelinePoints, trackingFilterOptions]
+  )
+
+  /** Último punto del historial filtrado; respaldo en mapa si aún no hay señal en vivo. */
   const lastTimelinePoint = useMemo(
-    () => (timelinePoints.length > 0 ? timelinePoints[timelinePoints.length - 1] : null),
-    [timelinePoints],
+    () => (filteredTimelinePoints.length > 0 ? filteredTimelinePoints[filteredTimelinePoints.length - 1] : null),
+    [filteredTimelinePoints],
   )
   const unitMapPoint = useMemo(() => {
     const raw = selectedLocation ?? lastTimelinePoint
@@ -448,9 +447,28 @@ export default function OrderLiveMapPage() {
     panelOrder?.destination,
   ])
 
-  const routeProgress = useMemo(
-    () => projectPointProgressOnPath(plannedRoutePoints, effectiveUnitMapPoint),
+  const unitProjection = useMemo(
+    () => projectPointOnPolyline(plannedRoutePoints, effectiveUnitMapPoint),
     [plannedRoutePoints, effectiveUnitMapPoint]
+  )
+  const snappedUnitMapPoint = useMemo(() => {
+    if (!effectiveUnitMapPoint) return null
+    if (!unitProjection?.projected) return effectiveUnitMapPoint
+    if (unitProjection.distanceToPathMeters <= MAX_ROUTE_SNAP_METERS) return unitProjection.projected
+    return effectiveUnitMapPoint
+  }, [effectiveUnitMapPoint, unitProjection])
+  const routeProgress = useMemo(() => {
+    if (!unitProjection) return null
+    return {
+      travelledKm: unitProjection.travelledKm,
+      remainingKm: unitProjection.remainingKm,
+      totalKm: unitProjection.totalKm,
+      progressPct: unitProjection.progressPct,
+    }
+  }, [unitProjection])
+  const routeSplit = useMemo(
+    () => splitRouteByProgress(plannedRoutePoints, routeProgress?.travelledKm ?? 0),
+    [plannedRoutePoints, routeProgress?.travelledKm]
   )
   const remainingKm = routeProgress?.remainingKm ?? null
   const speedMps = Number(meta?.speedMps ?? 0)
@@ -462,8 +480,8 @@ export default function OrderLiveMapPage() {
     () => formatRelativeSince(meta?.recordedAt, nowMs),
     [meta?.recordedAt, nowMs]
   )
-  const positionShort = effectiveUnitMapPoint
-    ? `${effectiveUnitMapPoint.lat.toFixed(4)}, ${effectiveUnitMapPoint.lng.toFixed(4)}${
+  const positionShort = snappedUnitMapPoint
+    ? `${snappedUnitMapPoint.lat.toFixed(4)}, ${snappedUnitMapPoint.lng.toFixed(4)}${
         !selectedLocation && lastTimelinePoint ? ' · hist.' : !unitMapPoint ? ' · aprox.' : ''
       }`
     : 'Sin señal'
@@ -487,19 +505,14 @@ export default function OrderLiveMapPage() {
     panelOrder?.hasta ??
     panelOrder?.destination ??
     'Sin destino indicado'
-  const hasOriginRouteData =
-    Boolean(meta?.origin?.name || meta?.origin?.address || panelOrder?.originName || panelOrder?.originAddress) ||
-    isPlausibleLatLng(
-      Number(meta?.origin?.latitude ?? panelOrder?.originLat),
-      Number(meta?.origin?.longitude ?? panelOrder?.originLng)
-    )
-  const hasDestinationRouteData =
-    Boolean(
-      meta?.destination?.address || panelOrder?.destinationAddress || panelOrder?.direccionDestino,
-    ) ||
-    Boolean(meta?.destination?.mapsLink || panelOrder?.destinationMapsLink) ||
-    Boolean(serverDestinationPoint) ||
-    Boolean(clientDestinationPoint)
+  const originHasTextData = originLabel !== 'Sin origen indicado'
+  const destinationHasTextData = destinationLabel !== 'Sin destino indicado'
+  const isOffRoute = Boolean(
+    unitProjection &&
+      unitProjection.distanceToPathMeters > MAX_ROUTE_SNAP_METERS &&
+      plannedRoutePoints.length > 1 &&
+      selectedLocation
+  )
 
   const transportVehicle = meta?.vehicle ?? panelOrder?.vehicle ?? null
   const transportClaimedBy = meta?.claimedBy ?? panelOrder?.claimedBy ?? null
@@ -530,8 +543,12 @@ export default function OrderLiveMapPage() {
   )
 
   useEffect(() => {
-    orderFallbackPointRef.current = effectiveUnitMapPoint ?? originPoint ?? destinationPoint ?? null
-  }, [effectiveUnitMapPoint, originPoint, destinationPoint])
+    orderFallbackPointRef.current = snappedUnitMapPoint ?? originPoint ?? destinationPoint ?? null
+  }, [snappedUnitMapPoint, originPoint, destinationPoint])
+
+  useEffect(() => {
+    lastAutoPanPointRef.current = null
+  }, [selectedDoc, trackingFilterOptions])
 
   useEffect(() => {
     return () => {
@@ -610,6 +627,7 @@ export default function OrderLiveMapPage() {
       destinationMarkerRef.current = null
       routeRef.current = null
       plannedRouteRef.current = null
+      plannedDoneRouteRef.current = null
       if (directionsRendererRef.current) {
         directionsRendererRef.current.setMap(null)
         directionsRendererRef.current = null
@@ -623,6 +641,7 @@ export default function OrderLiveMapPage() {
         window.cancelAnimationFrame(markerAnimFrameRef.current)
         markerAnimFrameRef.current = 0
       }
+      lastAutoPanPointRef.current = null
     }
   }, [googleApiKey, mapLoadVersion])
 
@@ -660,15 +679,11 @@ export default function OrderLiveMapPage() {
   }, [mapsReady])
 
   useEffect(() => {
-    if (!mapsReady || autoLocateRunRef.current) return
+    if (!mapsReady || autoLocateRunRef.current || !MAP_AUTO_LOCATE) return
     autoLocateRunRef.current = true
     handleLocateMe()
-  }, [mapsReady])
-
-  useEffect(() => {
-    if (!mapsReady || autoLocateRequestedRef.current) return
-    autoLocateRequestedRef.current = true
-    handleLocateMe()
+    // Se ejecuta una sola vez por sesión de mapa, controlado por autoLocateRunRef.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapsReady])
 
   useEffect(() => {
@@ -699,7 +714,7 @@ export default function OrderLiveMapPage() {
       mounted = false
       window.clearInterval(id)
     }
-  }, [selectedDoc])
+  }, [selectedDoc, trackingFilterOptions])
 
   useEffect(() => {
     if (!selectedDoc) return
@@ -729,13 +744,18 @@ export default function OrderLiveMapPage() {
             ? live.vehicleDriversOnTransportDay
             : [],
         })
-        const livePoint = toLatLng(live?.location)
+        const livePoint = toTrackingPoint(live?.location)
         const points = Array.isArray(timeline?.events)
           ? timeline.events
-              .map((e) => toLatLng(e?.location))
+              .map((e) =>
+                toTrackingPoint({
+                  ...e?.location,
+                  recordedAt: e?.location?.recordedAt ?? e?.emittedAt ?? e?.receivedAt ?? null,
+                })
+              )
               .filter(Boolean)
           : []
-        setTimelinePoints(points)
+        setTimelinePoints(points.slice(-160))
         setSelectedLocation(livePoint ?? (points.length > 0 ? points[points.length - 1] : null))
       } catch (err) {
         if (!mounted) return
@@ -821,13 +841,25 @@ export default function OrderLiveMapPage() {
           }
           if (nextEventId) wsLastEventIdRef.current = nextEventId
           if (Number.isFinite(nextEventTime)) wsLastEventTimeRef.current = nextEventTime
-          const next = toLatLng(event?.location)
+          const next = toTrackingPoint({
+            ...event?.location,
+            recordedAt: event?.location?.recordedAt ?? event?.emittedAt ?? event?.receivedAt ?? null,
+          })
           if (!next) return
           setSelectedLocation(next)
           setTimelinePoints((prev) => {
-            const last = prev[prev.length - 1]
-            if (last && last.lat === next.lat && last.lng === next.lng) return prev
-            return [...prev.slice(-79), next]
+            const base = prev.slice(-159)
+            const last = base[base.length - 1]
+            if (
+              last &&
+              !shouldAcceptGpsPoint(last, next, {
+                ...trackingFilterOptions,
+                stationaryMinIntervalMs: 10_000,
+              })
+            ) {
+              return base
+            }
+            return [...base, next]
           })
           setMeta((prev) => ({
             ...prev,
@@ -850,7 +882,7 @@ export default function OrderLiveMapPage() {
       setWsConnected(false)
       setWsStatus('disconnected')
     }
-  }, [selectedDoc])
+  }, [selectedDoc, trackingFilterOptions])
 
   useEffect(() => {
     if (!mapsReady || !window.google?.maps?.DirectionsService || !originPoint || !destinationPoint) {
@@ -909,11 +941,11 @@ export default function OrderLiveMapPage() {
     const google = window.google
     if (!map || !google?.maps) return
 
-    if (timelinePoints.length > 1) {
+    if (filteredTimelinePoints.length > 1) {
       if (!routeRef.current) {
         routeRef.current = new google.maps.Polyline({
           map,
-          path: timelinePoints,
+          path: filteredTimelinePoints,
           geodesic: true,
           strokeColor: '#ef4444',
           strokeOpacity: 0.95,
@@ -939,7 +971,7 @@ export default function OrderLiveMapPage() {
           }, 130)
         }
       } else {
-        routeRef.current.setPath(timelinePoints)
+        routeRef.current.setPath(filteredTimelinePoints)
       }
     } else if (routeRef.current) {
       routeRef.current.setMap(null)
@@ -950,23 +982,41 @@ export default function OrderLiveMapPage() {
       }
     }
 
-    if (plannedRoutePoints.length > 1) {
+    if (routeSplit.pendingPath.length > 1) {
       if (!plannedRouteRef.current) {
         plannedRouteRef.current = new google.maps.Polyline({
           map,
-          path: plannedRoutePoints,
+          path: routeSplit.pendingPath,
           geodesic: true,
           strokeColor: '#38bdf8',
-          strokeOpacity: 0.7,
+          strokeOpacity: 0.55,
           strokeWeight: 4,
           zIndex: 2,
         })
       } else {
-        plannedRouteRef.current.setPath(plannedRoutePoints)
+        plannedRouteRef.current.setPath(routeSplit.pendingPath)
       }
     } else if (plannedRouteRef.current) {
       plannedRouteRef.current.setMap(null)
       plannedRouteRef.current = null
+    }
+    if (routeSplit.donePath.length > 1) {
+      if (!plannedDoneRouteRef.current) {
+        plannedDoneRouteRef.current = new google.maps.Polyline({
+          map,
+          path: routeSplit.donePath,
+          geodesic: true,
+          strokeColor: '#f97316',
+          strokeOpacity: 0.95,
+          strokeWeight: 5,
+          zIndex: 4,
+        })
+      } else {
+        plannedDoneRouteRef.current.setPath(routeSplit.donePath)
+      }
+    } else if (plannedDoneRouteRef.current) {
+      plannedDoneRouteRef.current.setMap(null)
+      plannedDoneRouteRef.current = null
     }
 
     if (originPoint) {
@@ -1017,11 +1067,11 @@ export default function OrderLiveMapPage() {
       destinationMarkerRef.current = null
     }
 
-    if (effectiveUnitMapPoint) {
+    if (snappedUnitMapPoint) {
       if (!markerRef.current) {
         markerRef.current = new google.maps.Marker({
           map,
-          position: effectiveUnitMapPoint,
+          position: snappedUnitMapPoint,
           title: selectedLocation
             ? `Unidad — pedido ${selectedDoc}`
             : `Unidad sin señal live (posición aproximada) — pedido ${selectedDoc}`,
@@ -1045,12 +1095,15 @@ export default function OrderLiveMapPage() {
         }
         if (fromPos) {
           const start = { lat: fromPos.lat(), lng: fromPos.lng() }
-          const end = { lat: effectiveUnitMapPoint.lat, lng: effectiveUnitMapPoint.lng }
+          const end = { lat: snappedUnitMapPoint.lat, lng: snappedUnitMapPoint.lng }
+          const deltaMeters = distanceMeters(start, end)
+          const ignoreMeters = liteAnimations ? MARKER_MOVE_IGNORE_METERS_LITE : MARKER_MOVE_IGNORE_METERS_FULL
+          if (Number.isFinite(deltaMeters) && deltaMeters < ignoreMeters) return
           if (liteAnimations) {
             marker.setPosition(end)
           } else {
             const startAt = performance.now()
-            const durationMs = 700
+            const durationMs = 520
             const animate = (ts) => {
               const t = Math.max(0, Math.min(1, (ts - startAt) / durationMs))
               const eased = t * (2 - t)
@@ -1067,24 +1120,25 @@ export default function OrderLiveMapPage() {
             markerAnimFrameRef.current = window.requestAnimationFrame(animate)
           }
         } else {
-          marker.setPosition(effectiveUnitMapPoint)
-        }
-        if (selectedLocation && !liteAnimations) {
-          markerRef.current.setAnimation(google.maps.Animation.BOUNCE)
-          window.setTimeout(() => {
-            if (markerRef.current) markerRef.current.setAnimation(null)
-          }, 650)
+          marker.setPosition(snappedUnitMapPoint)
         }
       }
 
       if (!followMyLocation) {
-        map.panTo(effectiveUnitMapPoint)
-        if (window.innerWidth > 1100) {
-          map.panBy(140, 30)
-        } else if (window.innerWidth > 760) {
-          map.panBy(85, 20)
+        const minPanDistanceMeters = liteAnimations ? AUTO_PAN_MIN_MOVE_METERS_LITE : AUTO_PAN_MIN_MOVE_METERS_FULL
+        const shouldPan =
+          !lastAutoPanPointRef.current ||
+          distanceMeters(lastAutoPanPointRef.current, snappedUnitMapPoint) >= minPanDistanceMeters
+        if (shouldPan) {
+          map.panTo(snappedUnitMapPoint)
+          if (window.innerWidth > 1100) {
+            map.panBy(140, 30)
+          } else if (window.innerWidth > 760) {
+            map.panBy(85, 20)
+          }
+          if (map.getZoom() < 14) map.setZoom(14)
+          lastAutoPanPointRef.current = snappedUnitMapPoint
         }
-        if (map.getZoom() < 14) map.setZoom(14)
       }
     } else if (!followMyLocation && (originPoint || destinationPoint)) {
       if (originPoint && destinationPoint) {
@@ -1099,14 +1153,15 @@ export default function OrderLiveMapPage() {
       }
     }
   }, [
-    effectiveUnitMapPoint,
+    snappedUnitMapPoint,
+    filteredTimelinePoints,
     selectedLocation,
-    timelinePoints,
     selectedDoc,
     followMyLocation,
     destinationPoint,
     originPoint,
-    plannedRoutePoints,
+    routeSplit.donePath,
+    routeSplit.pendingPath,
     liteAnimations,
   ])
 
@@ -1129,9 +1184,9 @@ export default function OrderLiveMapPage() {
             title: 'Mi ubicación',
             icon: {
               path: google.maps.SymbolPath.CIRCLE,
-              fillColor: '#38bdf8',
+              fillColor: '#f8fafc',
               fillOpacity: 1,
-              strokeColor: '#0f172a',
+              strokeColor: '#0ea5e9',
               strokeWeight: 2,
               scale: 8,
             },
@@ -1241,9 +1296,9 @@ export default function OrderLiveMapPage() {
             title: 'Mi ubicación',
             icon: {
               path: google.maps.SymbolPath.CIRCLE,
-              fillColor: '#38bdf8',
+              fillColor: '#f8fafc',
               fillOpacity: 1,
-              strokeColor: '#0f172a',
+              strokeColor: '#0ea5e9',
               strokeWeight: 2,
               scale: 8,
             },
@@ -1493,11 +1548,11 @@ export default function OrderLiveMapPage() {
                 ) : null}
                 <div className="olm-track-status-row" role="status" aria-label="Estado de ruta y conexión">
                   <div className="olm-track-route-chips olm-track-route-chips--secondary">
-                    <span className={`olm-track-route-chip${hasOriginRouteData ? ' is-ready' : ' is-pending'}`}>
-                      {hasOriginRouteData ? 'Origen def.' : 'Origen pend.'}
+                    <span className={`olm-track-route-chip${originPoint ? ' is-ready' : ' is-pending'}`}>
+                      {originPoint ? 'Origen GPS' : 'Origen pend.'}
                     </span>
-                    <span className={`olm-track-route-chip${hasDestinationRouteData ? ' is-ready' : ' is-pending'}`}>
-                      {hasDestinationRouteData ? 'Destino def.' : 'Destino pend.'}
+                    <span className={`olm-track-route-chip${destinationPoint ? ' is-ready' : ' is-pending'}`}>
+                      {destinationPoint ? 'Destino GPS' : 'Destino pend.'}
                     </span>
                     <span
                       className={`olm-track-route-chip ${
@@ -1521,6 +1576,24 @@ export default function OrderLiveMapPage() {
                         title="No hay GPS live reciente. Se usa posición aproximada para mantener visibilidad operativa."
                       >
                         GPS aprox.
+                      </span>
+                    ) : null}
+                    {!originPoint && originHasTextData ? (
+                      <span className="olm-track-route-chip is-pending" title="Pedido con origen textual, pero sin coordenadas GPS guardadas.">
+                        Origen sin GPS
+                      </span>
+                    ) : null}
+                    {!destinationPoint && destinationHasTextData ? (
+                      <span className="olm-track-route-chip is-pending" title="Pedido con destino textual, pero sin coordenadas GPS guardadas.">
+                        Destino sin GPS
+                      </span>
+                    ) : null}
+                    {isOffRoute ? (
+                      <span
+                        className="olm-track-route-chip is-pending"
+                        title="La unidad está fuera del radio de ajuste sobre la ruta planificada."
+                      >
+                        Fuera de ruta
                       </span>
                     ) : null}
                   </div>

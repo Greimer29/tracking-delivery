@@ -1,35 +1,45 @@
-import { Capacitor } from '@capacitor/core'
-import { Geolocation } from '@capacitor/geolocation'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { apiFetch } from './api.js'
+import { shouldAcceptGpsPoint } from './mapTrackingGeo.js'
 
-const MIN_INTERVAL_MS = 5000 // mínimo 5s entre POSTs
-const MIN_DISTANCE_METERS = 10 // o moverse al menos 10m
+const BackgroundGeolocation = registerPlugin('BackgroundGeolocation')
 
-let watchId = null
+const MIN_INTERVAL_MS = 5000
+const MIN_DISTANCE_METERS = 10
+const STATIONARY_MIN_INTERVAL_MS = 30_000
+const STATIONARY_MIN_DISTANCE_METERS = 20
+const STATIONARY_SPEED_MPS = 0.5
+const MAX_ACCURACY_METERS = Math.max(10, Number(import.meta.env.VITE_GPS_MAX_ACCURACY_M ?? 40))
+
+// Estado del módulo
+let watcherId = null // id del watcher nativo (FASE B)
+let webWatchId = null // id del watch web (fallback)
 let currentOrder = null
-let lastPostAt = 0
-let lastReportedLat = null
-let lastReportedLng = null
+let lastAcceptedPoint = null
 let postChain = Promise.resolve()
+
+// ============================================
+// Helpers
+// ============================================
 
 function isNative() {
   return Capacitor?.isNativePlatform?.() ?? false
 }
 
-function nativePermissionOk(status) {
-  return status?.location === 'granted' || status?.coarseLocation === 'granted'
+function dbg(msg) {
+  console.log('[driverTracking]', msg)
 }
 
-function distanceMeters(lat1, lng1, lat2, lng2) {
-  if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return Infinity
-  const R = 6371000
-  const toRad = (d) => (d * Math.PI) / 180
-  const dLat = toRad(lat2 - lat1)
-  const dLng = toRad(lng2 - lng1)
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+function dbgWarn(msg) {
+  console.warn('[driverTracking]', msg)
+}
+
+function dbgErr(msg, err) {
+  if (err !== undefined) {
+    console.error('[driverTracking]', msg, err)
+  } else {
+    console.error('[driverTracking]', msg)
+  }
 }
 
 function speedMpsForApi(speed) {
@@ -37,251 +47,252 @@ function speedMpsForApi(speed) {
   return speed
 }
 
-async function postLocation(numeroDocumento, payload) {
+// ============================================
+// POST al backend (encolado)
+// ============================================
+
+async function postLocation(doc, payload) {
   postChain = postChain.then(async () => {
     try {
-      if (currentOrder !== numeroDocumento) {
-        console.warn('[driverTracking] doc cambió antes del POST, omitiendo. currentOrder=', currentOrder, 'numeroDocumento=', numeroDocumento)
+      if (currentOrder !== doc) {
+        dbgWarn('doc cambió, omitiendo POST')
         return
       }
-      const path = `/api/v1/tracking/pedidos/${encodeURIComponent(numeroDocumento)}/location`
-      console.log('[driverTracking] POST →', path, payload)
-      await apiFetch(path, {
+      const encoded = encodeURIComponent(doc)
+      dbg(`POST → /api/v1/tracking/pedidos/${encoded}/location ${payload.latitude} ${payload.longitude}`)
+      await apiFetch(`/api/v1/tracking/pedidos/${encoded}/location`, {
         method: 'POST',
         body: JSON.stringify(payload),
       })
-      console.log('[driverTracking] POST OK', path)
+      dbg('POST OK')
     } catch (err) {
-      console.error('[driverTracking] POST falló:', err?.message || err)
+      dbgErr('POST falló:', err?.message || err)
     }
   })
   return postChain
 }
 
-function handlePosition(numeroDocumento, position) {
-  const coords = position?.coords
-  if (!coords) {
-    console.warn('[driverTracking] handlePosition: sin coords', position)
-    return
-  }
+// ============================================
+// Procesar nueva ubicación (compartido nativo/web)
+// ============================================
 
-  const lat = coords.latitude
-  const lng = coords.longitude
+function handleLocation(doc, raw) {
+  if (!raw) return
 
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    console.warn('[driverTracking] handlePosition: lat/lng no finitos', lat, lng)
+  const lat = raw.latitude
+  const lng = raw.longitude
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+
+  const accuracyRaw = raw.accuracy
+  const accuracyMeters =
+    accuracyRaw != null && Number.isFinite(accuracyRaw) && accuracyRaw >= 0 ? accuracyRaw : null
+  if (accuracyMeters != null && accuracyMeters > MAX_ACCURACY_METERS) {
+    dbgWarn(`Position ignorada por accuracy alta (${accuracyMeters}m > ${MAX_ACCURACY_METERS}m)`)
     return
   }
 
   const now = Date.now()
-  const timeSinceLast = now - lastPostAt
-  const distance = distanceMeters(lastReportedLat, lastReportedLng, lat, lng)
-
-  if (timeSinceLast < MIN_INTERVAL_MS && distance < MIN_DISTANCE_METERS) {
-    console.log(
-      '[driverTracking] omitido por throttle (intervalo/distancia)',
-      { timeSinceLast, distance, MIN_INTERVAL_MS, MIN_DISTANCE_METERS }
-    )
-    return
+  const ts = raw.time ?? raw.timestamp ?? now
+  const pointTsMs = Number.isFinite(Number(ts)) ? Number(ts) : now
+  const speedMps = speedMpsForApi(raw.speed)
+  const nextPoint = {
+    lat,
+    lng,
+    accuracyMeters,
+    speedMps,
+    timestampMs: pointTsMs,
   }
+  const accepted = shouldAcceptGpsPoint(lastAcceptedPoint, nextPoint, {
+    maxAccuracyMeters: MAX_ACCURACY_METERS,
+    movingMinIntervalMs: MIN_INTERVAL_MS,
+    movingMinDistanceMeters: MIN_DISTANCE_METERS,
+    stationaryMinIntervalMs: STATIONARY_MIN_INTERVAL_MS,
+    stationaryMinDistanceMeters: STATIONARY_MIN_DISTANCE_METERS,
+    stationarySpeedMps: STATIONARY_SPEED_MPS,
+  })
+  if (!accepted) return
 
-  const accuracyRaw = coords.accuracy
-  const accuracyMeters =
-    accuracyRaw != null && Number.isFinite(accuracyRaw) && accuracyRaw >= 0 ? accuracyRaw : null
+  const recordedAt = new Date(ts).toISOString()
 
   const payload = {
     latitude: lat,
     longitude: lng,
-    recordedAt: new Date(position.timestamp || now).toISOString(),
+    recordedAt,
     accuracyMeters,
-    speedMps: speedMpsForApi(coords.speed),
-    provider: isNative() ? 'capacitor_geolocation' : 'browser_geolocation',
+    speedMps,
+    provider: isNative() ? 'capacitor_bg_geolocation' : 'browser_geolocation',
   }
 
-  console.log('[driverTracking] Position aceptada → encolar POST', lat, lng, 'doc=', numeroDocumento)
+  lastAcceptedPoint = nextPoint
 
-  lastPostAt = now
-  lastReportedLat = lat
-  lastReportedLng = lng
-
-  void postLocation(numeroDocumento, payload)
+  dbg(`Position aceptada → encolar POST ${lat} ${lng} doc=${doc}`)
+  void postLocation(doc, payload)
 }
 
-async function checkPermissionWeb() {
-  if (!navigator.geolocation) {
-    console.warn('[driverTracking] checkPermissionWeb: no navigator.geolocation')
-    return { granted: false, reason: 'no_geolocation' }
-  }
+// ============================================
+// Nativo: @capacitor-community/background-geolocation
+// ============================================
 
-  if (navigator.permissions?.query) {
-    try {
-      const result = await navigator.permissions.query({ name: 'geolocation' })
-      console.log('[driverTracking] checkPermissionWeb: permissions.query state=', result?.state)
-      if (result.state === 'denied') {
-        return { granted: false, reason: 'denied' }
-      }
-    } catch (err) {
-      console.error('[driverTracking] checkPermissionWeb: permissions.query error:', err?.message || err)
-    }
-  } else {
-    console.log('[driverTracking] checkPermissionWeb: sin permissions.query, se asume OK hasta watch')
-  }
-
-  return { granted: true }
-}
-
-async function checkPermissionNative() {
+async function startNative(doc) {
   try {
-    const status = await Geolocation.checkPermissions()
-    console.log('[driverTracking] checkPermissions:', JSON.stringify(status))
-    if (nativePermissionOk(status)) return { granted: true }
+    dbg('Iniciando BackgroundGeolocation.addWatcher (nativo)...')
 
-    console.log('[driverTracking] requestPermissions…')
-    const req = await Geolocation.requestPermissions()
-    console.log('[driverTracking] requestPermissions resultado:', JSON.stringify(req))
-    if (nativePermissionOk(req)) return { granted: true }
+    watcherId = await BackgroundGeolocation.addWatcher(
+      {
+        backgroundMessage: 'Reportando ubicación durante el viaje',
+        backgroundTitle: 'Lobo.Go - Viaje activo',
+        requestPermissions: true,
+        stale: false,
+        distanceFilter: MIN_DISTANCE_METERS,
+      },
+      (location, error) => {
+        if (error) {
+          if (error.code === 'NOT_AUTHORIZED') {
+            dbgErr('Usuario denegó permiso de ubicación', error)
+            return
+          }
+          dbgErr('Error en watcher nativo:', error)
+          return
+        }
+        if (!location) return
+        if (currentOrder !== doc) return
+        dbg(`Position recibida (nativo bg): ${location.latitude} ${location.longitude}`)
+        handleLocation(doc, location)
+      }
+    )
 
-    return { granted: false, reason: 'denied' }
+    dbg(`Watcher nativo creado: ${watcherId}`)
+    return true
   } catch (err) {
-    console.error('[driverTracking] Error en check/requestPermissions nativo:', err?.message || err)
-    return { granted: false, reason: 'error', error: err?.message }
+    dbgErr('Error iniciando watcher nativo:', err?.message || err)
+    watcherId = null
+    return false
   }
 }
 
-export async function startDriverLocationTracking(numeroDocumento) {
-  console.log('[driverTracking] start() llamado con doc:', numeroDocumento)
-  console.log('[driverTracking] isNativePlatform:', Capacitor.isNativePlatform?.())
+async function stopNative() {
+  if (watcherId == null) return
+  const id = watcherId
+  watcherId = null
+  try {
+    await BackgroundGeolocation.removeWatcher({ id })
+    dbg(`Watcher nativo detenido: ${id}`)
+  } catch (err) {
+    dbgErr('Error deteniendo watcher nativo:', err?.message || err)
+  }
+}
 
-  const doc = String(numeroDocumento ?? '').trim()
-  if (!doc) {
-    console.warn('[driverTracking] numeroDocumento requerido (vacío tras trim)')
+// ============================================
+// Web: fallback con navigator.geolocation
+// ============================================
+
+function startWebFallback(doc) {
+  if (!navigator?.geolocation) {
+    dbgErr('navigator.geolocation no disponible')
     return false
   }
 
-  if (watchId !== null) {
-    console.warn('[driverTracking] Ya hay tracking activo, deteniendo el previo. watchId=', watchId)
+  dbg('Iniciando navigator.geolocation.watchPosition (web)...')
+
+  webWatchId = navigator.geolocation.watchPosition(
+    (position) => {
+      if (currentOrder !== doc) return
+      const raw = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+        accuracy: position.coords.accuracy,
+        speed: position.coords.speed,
+        time: position.timestamp,
+      }
+      dbg(`Position recibida (web): ${raw.latitude} ${raw.longitude}`)
+      handleLocation(doc, raw)
+    },
+    (err) => {
+      dbgErr('Browser geolocation error:', err?.message)
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 15000,
+      maximumAge: 5000,
+    }
+  )
+
+  dbg(`Watch web creado: ${webWatchId}`)
+  return true
+}
+
+function stopWebFallback() {
+  if (webWatchId == null) return
+  const id = webWatchId
+  webWatchId = null
+  try {
+    navigator.geolocation.clearWatch(id)
+    dbg(`Watch web detenido: ${id}`)
+  } catch (err) {
+    dbgErr('Error deteniendo watch web:', err?.message || err)
+  }
+}
+
+// ============================================
+// API pública
+// ============================================
+
+export async function startDriverLocationTracking(numeroDocumento) {
+  const doc = String(numeroDocumento ?? '').trim()
+  if (!doc) {
+    dbgWarn('numeroDocumento requerido')
+    return false
+  }
+
+  dbg(`start() llamado con doc: ${doc}`)
+  dbg(`isNativePlatform: ${isNative()}`)
+
+  if (watcherId != null || webWatchId != null) {
+    dbgWarn('Ya hay tracking activo, deteniendo el previo')
     await stopDriverLocationTracking()
   }
 
-  const perm = isNative() ? await checkPermissionNative() : await checkPermissionWeb()
-  console.log('[driverTracking] resultado permisos:', JSON.stringify(perm))
+  currentOrder = doc
+  lastAcceptedPoint = null
 
-  if (!perm.granted) {
-    console.warn('[driverTracking] Permiso de ubicación no concedido:', perm.reason, perm.error ?? '')
-    return false
+  let ok
+  if (isNative()) {
+    ok = await startNative(doc)
+  } else {
+    ok = startWebFallback(doc)
   }
 
-  currentOrder = doc
-  lastPostAt = 0
-  lastReportedLat = null
-  lastReportedLng = null
-  console.log('[driverTracking] estado inicial tracking: currentOrder=', currentOrder)
-
-  try {
-    if (isNative()) {
-      console.log('[driverTracking] Iniciando Geolocation.watchPosition (nativo)…')
-      watchId = await Geolocation.watchPosition(
-        {
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 5000,
-          minimumUpdateInterval: 5000,
-          interval: 15000,
-        },
-        (position, err) => {
-          if (err) {
-            console.error('[driverTracking] Error en watch callback (nativo):', err?.message || err)
-            return
-          }
-          if (!position) {
-            console.warn('[driverTracking] Position vacía en callback (nativo)')
-            return
-          }
-          console.log(
-            '[driverTracking] Position recibida (nativo):',
-            position.coords?.latitude,
-            position.coords?.longitude
-          )
-          if (currentOrder !== doc) {
-            console.warn('[driverTracking] currentOrder !== doc, ignorando. currentOrder=', currentOrder, 'doc=', doc)
-            return
-          }
-          handlePosition(doc, position)
-        }
-      )
-      console.log('[driverTracking] watchId (nativo):', watchId)
-    } else {
-      console.log('[driverTracking] Iniciando navigator.geolocation.watchPosition (web)…')
-      watchId = navigator.geolocation.watchPosition(
-        (position) => {
-          if (!position) {
-            console.warn('[driverTracking] Position vacía en callback (web)')
-            return
-          }
-          console.log(
-            '[driverTracking] Position recibida (web):',
-            position.coords?.latitude,
-            position.coords?.longitude
-          )
-          if (currentOrder !== doc) {
-            console.warn('[driverTracking] currentOrder !== doc (web), ignorando. currentOrder=', currentOrder, 'doc=', doc)
-            return
-          }
-          handlePosition(doc, position)
-        },
-        (err) => {
-          console.error('[driverTracking] Browser watchPosition error:', err?.message || err, err)
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 15000,
-          maximumAge: 5000,
-        }
-      )
-      console.log('[driverTracking] watchId (web):', watchId)
-    }
-
-    console.log(`[driverTracking] Iniciado (${isNative() ? 'nativo' : 'web'}) para pedido ${doc}`)
-    return true
-  } catch (err) {
-    console.error('[driverTracking] Error al iniciar watchPosition:', err?.message || err)
-    watchId = null
+  if (!ok) {
     currentOrder = null
     return false
   }
+
+  dbg(`Iniciado (${isNative() ? 'nativo bg' : 'web'}) para pedido ${doc}`)
+  return true
 }
 
 export async function stopDriverLocationTracking() {
-  console.log('[driverTracking] stop() llamado, watchId:', watchId, 'currentOrder:', currentOrder)
-  if (watchId === null) {
-    console.log('[driverTracking] stop(): watchId ya null, nada que limpiar')
+  if (watcherId == null && webWatchId == null) {
     return
   }
 
-  try {
-    if (isNative()) {
-      console.log('[driverTracking] clearWatch (nativo) id=', watchId)
-      await Geolocation.clearWatch({ id: watchId })
-    } else {
-      console.log('[driverTracking] clearWatch (web) id=', watchId)
-      navigator.geolocation.clearWatch(watchId)
-    }
-    console.log('[driverTracking] Detenido OK (orden era', currentOrder, ')')
-  } catch (err) {
-    console.error('[driverTracking] Error al detener watch:', err?.message || err)
-  } finally {
-    watchId = null
-    currentOrder = null
-    lastPostAt = 0
-    lastReportedLat = null
-    lastReportedLng = null
-    postChain = Promise.resolve()
-    console.log('[driverTracking] stop() finally: estado reseteado')
+  dbg(`stop() llamado, orden actual: ${currentOrder}`)
+
+  if (isNative()) {
+    await stopNative()
+  } else {
+    stopWebFallback()
   }
+
+  currentOrder = null
+  lastAcceptedPoint = null
+  postChain = Promise.resolve()
+
+  dbg('Tracking detenido completamente')
 }
 
 export function isDriverLocationTracking() {
-  return watchId !== null
+  return watcherId != null || webWatchId != null
 }
 
 export function getCurrentTrackingOrder() {
