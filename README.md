@@ -16,7 +16,7 @@ todo se desarrolla y valida en local.
 │   │   └── services/bridge_service.ts   Bridge ETL corporativo (ver abajo)
 │   ├── commands/bridge_run.ts           comando `node ace bridge:run`
 │   └── database/migrations/
-├── web/        Frontend React 19 + Vite; Capacitor Android en web/android/
+├── web/        Frontend Vue 3 + Quasar v2; Capacitor 8 Android en web/android/
 ├── scripts/    check-repo.sh (saneamiento: secretos, migraciones, workspaces)
 └── docker-compose.yml   stack local: MySQL + API + Web
 ```
