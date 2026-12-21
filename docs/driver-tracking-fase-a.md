@@ -1,5 +1,9 @@
 # FASE A: Tracking GPS Foreground — Reporte
 
+> **Nota (Fase 0, 2026-12-21):** reporte histórico de la Fase A, validada en
+> su momento contra el backend desplegado. Hoy el desarrollo es 100% local
+> (ver `README.md` y `ARCHITECTURE.md`); Railway no se toca en esta fase.
+
 **Estado:** Completada y validada
 
 ## Resumen

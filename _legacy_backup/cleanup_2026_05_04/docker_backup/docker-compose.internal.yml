@@ -1,8 +1,0 @@
-services:
-  tracking-integrator:
-    build:
-      context: .
-      dockerfile: integrator/Dockerfile
-    env_file:
-      - integrator/.env
-    restart: unless-stopped
