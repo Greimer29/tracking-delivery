@@ -5,6 +5,7 @@
 
 export const controllers = {
   AccessToken: () => import('#controllers/access_token_controller'),
+  AdminErpConfig: () => import('#controllers/admin_erp_config_controller'),
   AdminStats: () => import('#controllers/admin_stats_controller'),
   AdminUsers: () => import('#controllers/admin_users_controller'),
   AdminWarehouses: () => import('#controllers/admin_warehouses_controller'),

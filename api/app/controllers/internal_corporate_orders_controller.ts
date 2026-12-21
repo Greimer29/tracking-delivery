@@ -3,7 +3,6 @@ import WarehouseLookupService from '#services/warehouse_lookup_service'
 import type { PedidoCompuesto } from '#services/sadev_service'
 import env from '#start/env'
 import type { HttpContext } from '@adonisjs/core/http'
-import { timingSafeEqual } from 'node:crypto'
 
 function isInvoicePayloadValid(invoice: Partial<PedidoCompuesto> | null | undefined) {
   if (!invoice) return false
@@ -20,23 +19,19 @@ export default class InternalCorporateOrdersController {
       })
     }
 
-    const expectedApiKey = env.get('CORP_BRIDGE_API_KEY')
-
-    if (!expectedApiKey) {
-      return response.status(500).send({
-        message: 'CORP_BRIDGE_API_KEY no configurada en el servicio Railway',
+    // Fase 2: clave rotativa de Configurar ERP (hash en BD). La clave
+    // vieja/rotada se rechaza al instante. Fallback env solo dev local
+    // con flag explícito y sin clave en BD (ver erp_config_service).
+    const { default: erpConfigService } = await import('#services/erp_config_service')
+    if ((await erpConfigService.mode()) === 'standalone') {
+      return response.conflict({
+        message: 'Modo standalone: la ingesta ERP está deshabilitada.',
       })
     }
-
     const providedApiKey = request.header('x-bridge-api-key') ?? ''
-    const expectedBuf = Buffer.from(String(expectedApiKey), 'utf8')
-    const providedBuf = Buffer.from(providedApiKey, 'utf8')
-    const keyMatches =
-      providedBuf.length === expectedBuf.length && timingSafeEqual(providedBuf, expectedBuf)
-    if (!keyMatches) {
-      return response.unauthorized({
-        message: 'No autorizado',
-      })
+    if (!(await erpConfigService.verifyBridgeKey(providedApiKey))) {
+      await erpConfigService.recordSync(false, 'Clave bridge rechazada en ingesta interna')
+      return response.unauthorized({ message: 'No autorizado' })
     }
 
     const invoice = (request.input('invoice') || request.body()) as Partial<PedidoCompuesto>
@@ -78,7 +73,17 @@ export default class InternalCorporateOrdersController {
       })),
     }
 
-    const result = await trackingOrderSyncService.upsertPedidos([normalized])
+    let result
+    try {
+      result = await trackingOrderSyncService.upsertPedidos([normalized])
+    } catch (error) {
+      await erpConfigService.recordSync(
+        false,
+        error instanceof Error ? error.message : String(error)
+      )
+      throw error
+    }
+    await erpConfigService.recordSync(true, null, 1)
 
     return response.ok({
       message: 'Factura corporativa procesada',

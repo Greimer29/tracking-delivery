@@ -87,6 +87,13 @@ export default await Env.create(new URL('../', import.meta.url), {
   PUBLIC_RATE_LIMIT_MAX: Env.schema.number.optional(),
   PUBLIC_RATE_LIMIT_WINDOW_MS: Env.schema.number.optional(),
 
+  // Configurar ERP (Fase 2). Clave AES-256 dedicada para cifrar en reposo
+  // la contraseña SQL Server del modo direct: base64 de 32 bytes.
+  ERP_CONFIG_ENCRYPTION_KEY: Env.schema.string.optional(),
+  // Cola SQLite del bridge local y fallback de clave por env (solo dev).
+  BRIDGE_QUEUE_DB_PATH: Env.schema.string.optional(),
+  BRIDGE_ALLOW_ENV_KEY_FALLBACK: Env.schema.boolean.optional(),
+
   // Contraseña del seeder demo (solo entornos no producción)
   DEMO_USER_PASSWORD: Env.schema.string.optional(),
 })

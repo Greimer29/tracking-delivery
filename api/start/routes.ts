@@ -25,6 +25,7 @@ const PublicTrackingController = () => import('#controllers/public_tracking_cont
 const InternalCorporateOrdersController = () =>
   import('#controllers/internal_corporate_orders_controller')
 const PublicTokensController = () => import('#controllers/public_tokens_controller')
+const AdminErpConfigController = () => import('#controllers/admin_erp_config_controller')
 
 router.get('/', () => {
   return { hello: 'world' }
@@ -57,6 +58,10 @@ router
             router.get('sadev', [SaDevController, 'index'])
             router.get('sadev/pedidos', [SaDevController, 'pedidos'])
           })
+          .use(middleware.role(['admin', 'supervisor']))
+        // Creación manual standalone: admin/supervisor, sin ERP.
+        router
+          .post('pedidos', [TrackingOrdersController, 'store'])
           .use(middleware.role(['admin', 'supervisor']))
         router.post('pedidos/sync', [TrackingOrderErpController, 'sync'])
         router.post('pedidos/claim', [TrackingOrderLifecycleController, 'claim'])
@@ -131,6 +136,17 @@ router
         router.put('warehouses/:id', [AdminWarehousesController, 'update'])
         router.delete('warehouses/:id', [AdminWarehousesController, 'destroy'])
         router.get('public-metrics', [PublicTrackingController, 'metrics'])
+        // Configurar ERP (Fase 2): solo admin por el grupo.
+        router.get('erp-config', [AdminErpConfigController, 'show'])
+        router.put('erp-config', [AdminErpConfigController, 'update'])
+        router.post('erp-config/rotate-bridge-key', [
+          AdminErpConfigController,
+          'rotateBridgeKey',
+        ])
+        router.post('erp-config/test-connection', [
+          AdminErpConfigController,
+          'testConnection',
+        ])
       })
       .prefix('admin')
       .as('admin')

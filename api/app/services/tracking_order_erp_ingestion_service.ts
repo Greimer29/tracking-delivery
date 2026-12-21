@@ -4,6 +4,7 @@ import { parseCorporateStatusesCsv } from '#services/sadev_service'
 import type { HttpContext } from '@adonisjs/core/http'
 
 class TrackingOrderErpIngestionService {
+  // (guard standalone en sync)
   /**
    * POST: sincroniza desde SQL Server hacia MySQL tracking.
    */
@@ -13,6 +14,14 @@ class TrackingOrderErpIngestionService {
     if (!user.isAdmin) {
       return response.forbidden({
         message: 'Solo administradores pueden sincronizar desde corporativo',
+      })
+    }
+
+    const { default: erpConfigService } = await import('#services/erp_config_service')
+    if ((await erpConfigService.mode()) === 'standalone') {
+      return response.conflict({
+        message:
+          'Modo standalone: no hay ERP configurado. Crea pedidos manuales o configura el ERP en Configurar ERP.',
       })
     }
 

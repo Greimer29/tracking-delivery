@@ -186,3 +186,33 @@ curl -X DELETE http://127.0.0.1:3333/api/v1/tracking/pedidos/<numeroDocumento>/p
 - Rate limiting público por IP: `PUBLIC_RATE_LIMIT_MAX` (default 60) por
   `PUBLIC_RATE_LIMIT_WINDOW_MS` (default 60000), store en memoria
   (una sola instancia de API).
+
+## Standalone y Configurar ERP (Fase 2)
+
+Por defecto la plataforma opera **100% standalone**: sin Saint ERP ni
+SQL Server. Los pedidos se crean manualmente
+(`POST /api/v1/tracking/pedidos`, admin/supervisor; código `MAN-…`
+autogenerado si no se envía, cliente, destino/coordenadas opcionales,
+ítems con cantidad y tipo de material, fecha de facturación) y fluyen
+igual que uno ERP: listado, claim, entrega y enlace público cifrado.
+
+Un admin puede cambiar el modo en **Configurar ERP**
+(`GET/PUT /api/v1/admin/erp-config`, solo rol `admin`):
+
+- `standalone` (default): ingesta ERP y sync corporativo deshabilitados.
+- `bridge`: Bridge Local recomendado. `POST /admin/erp-config/rotate-bridge-key`
+  genera la clave de enlace (se muestra una sola vez; en BD solo queda su
+  SHA-256 y rotar invalida la anterior al instante). La cola del bridge
+  es SQLite persistente (`BRIDGE_QUEUE_DB_PATH`, default
+  `_bridge_queue/bridge_queue.sqlite3`) con reintentos e idempotencia.
+  El fallback de clave por env (`CORP_BRIDGE_API_KEY`) solo aplica en
+  dev local con `BRIDGE_ALLOW_ENV_KEY_FALLBACK=true` y sin clave en BD;
+  nunca en producción.
+- `direct`: SQL Server directo (VPN/Tailscale). La contraseña se guarda
+  cifrada AES-256-GCM con `ERP_CONFIG_ENCRYPTION_KEY` (base64 de 32
+  bytes, `openssl rand -base64 32`) y nunca se devuelve en claro.
+  `POST /admin/erp-config/test-connection` prueba la conexión con
+  timeout corto sin tumbar el proceso.
+
+El estado de sincronización (`lastSyncAt`, `lastError`, `syncCount`)
+se registra en la configuración con cada ingesta del bridge.

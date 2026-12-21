@@ -68,7 +68,16 @@ class TrackingOrderCompletionService {
       return { success: false, code: 'not_found', message: 'Pedido no encontrado en tracking.' }
     }
 
-    const push = this.pushCompletionEnabled()
+    let push = this.pushCompletionEnabled()
+    if (push && (order as { source?: string }).source === 'manual') {
+      push = false
+    }
+    if (push) {
+      try {
+        const { default: erpConfigService } = await import('#services/erp_config_service')
+        if ((await erpConfigService.mode()) === 'standalone') push = false
+      } catch {}
+    }
     const delivered = saDevService.deliveredStatusValue()
 
     if (order.status === 2) {
