@@ -15,6 +15,10 @@ export default class AuthMiddleware {
     } = {}
   ) {
     await ctx.auth.authenticateUsing(options.guards)
+    const user = ctx.auth.user as { isApproved?: boolean } | undefined
+    if (user && user.isApproved === false) {
+      return ctx.response.forbidden({ message: 'Cuenta no aprobada' })
+    }
     return next()
   }
 }
