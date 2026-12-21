@@ -1,6 +1,7 @@
 import DriverShift from '#models/driver_shift'
 import TrackingOrder from '#models/tracking_order'
 import TrackingOrderLocation from '#models/tracking_order_location'
+import TrackingOrderLocationPoint from '#models/tracking_order_location_point'
 import type User from '#models/user'
 import trackingPublicRealtimeHubService from '#services/tracking_public_realtime_hub_service'
 import trackingRealtimeMetricsService from '#services/tracking_realtime_metrics_service'
@@ -119,6 +120,20 @@ class TrackingOrderLocationService {
         provider,
         recordedAt: recordedAt.isValid ? recordedAt : DateTime.now(),
       })
+    }
+    // Fase 3: historial de puntos para distancia/combustible.
+    try {
+      await TrackingOrderLocationPoint.create({
+        trackingOrderId: order.id,
+        vehicleId: order.vehicleId,
+        latitude,
+        longitude,
+        accuracyMeters,
+        speedMps,
+        recordedAt: recordedAt.isValid ? recordedAt : DateTime.now(),
+      } as never)
+    } catch {
+      // El historial nunca bloquea la publicación de ubicación.
     }
     trackingPublicRealtimeHubService.publishOrderUpdate(order.numeroDocumento, {
       source: 'mobile',

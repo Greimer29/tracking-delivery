@@ -80,6 +80,10 @@ export default class TrackingOrder extends BaseModel {
   @column({ columnName: 'vehicle_id' })
   declare vehicleId: number | null
 
+  /** Turno con el que se reclamó el pedido (trazabilidad Fase 3). */
+  @column({ columnName: 'shift_id' })
+  declare shiftId: number | null
+
   /**
    * Repartidor **encargado** de este pedido (fijado al hacer claim).
    * Varios repartidores pueden turnarse la misma motocarrucha; el pedido guarda
