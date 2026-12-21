@@ -12,6 +12,10 @@ export const createVehicleExpenseValidator = vine.create({
   amount: vine.number().positive(),
   currency: vine.string().trim().maxLength(8).optional(),
   tripCount: vine.number().min(0).optional(),
+  // Fase 3: recarga de combustible (solo expenseType=gasolina afecta tanque)
+  litersAdded: vine.number().positive().optional(),
+  pricePerLiter: vine.number().positive().optional(),
+  fullTankReset: vine.boolean().optional(),
   notes: vine.string().trim().maxLength(2000).optional(),
   expenseDate: vine.string().trim().optional(),
 })
@@ -36,6 +40,25 @@ export const createVehicleValidator = vine.create({
   operationalStatus: vine.enum(vehicleStatusEnum).optional(),
   odometerKm: vine.number().min(0).optional(),
   imageUrl: vine.string().maxLength(2_000_000).optional(),
+  tankCapacityLiters: vine.number().min(0).optional(),
+  currentFuelLiters: vine.number().min(0).optional(),
+  avgConsumptionKmPerLiter: vine.number().positive().optional(),
+})
+
+export const updateVehicleValidator = vine.create({
+  name: vine.string().trim().minLength(1).maxLength(128).optional(),
+  operationalStatus: vine.enum(vehicleStatusEnum).optional(),
+  odometerKm: vine.number().min(0).optional(),
+  imageUrl: vine.string().maxLength(2_000_000).optional(),
+  tankCapacityLiters: vine.number().min(0).optional(),
+  currentFuelLiters: vine.number().min(0).optional(),
+  avgConsumptionKmPerLiter: vine.number().positive().optional(),
+})
+
+export const fuelCalibrationValidator = vine.create({
+  currentFuelLiters: vine.number().min(0).optional(),
+  fuelPercent: vine.number().min(0).max(100).optional(),
+  note: vine.string().trim().maxLength(500).optional(),
 })
 
 export const startDriverShiftValidator = vine.create({

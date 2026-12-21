@@ -22,9 +22,18 @@ function payload(expOffsetSeconds = 3600) {
 test.group('PublicTokenService (AES-256-GCM)', () => {
   test('genera y verifica un token opaco', ({ assert }) => {
     const svc = new PublicTokenService({ encryptionKeyBase64: KEY })
-    const token = svc.encryptPayload(payload())
+    // Opacidad determinista: nada del payload en claro. No se busca un
+    // número corto (p. ej. '42') en el ciphertext aleatorio: puede
+    // aparecer por azar y vuelve el test inestable (falló en CI PR #3).
+    const marker = 'marcador-distintivo-fase3-no-debe-verse'
+    const token = svc.encryptPayload({ ...payload(), tokenId: marker })
     assert.match(token, /^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/)
-    assert.notInclude(token, '42')
+    assert.notInclude(token, marker)
+    assert.notInclude(token, 'public_track')
+    assert.notInclude(token, 'orderId')
+    assert.throws(() => JSON.parse(token))
+    // IV aleatorio: dos emisiones del mismo payload difieren.
+    assert.notEqual(token, svc.encryptPayload({ ...payload(), tokenId: marker }))
     const decoded = svc.decryptToken(token)
     assert.equal(decoded.orderId, 42)
     assert.equal(decoded.scope, 'public_track')

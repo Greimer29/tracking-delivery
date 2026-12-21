@@ -25,10 +25,14 @@ class TrackingOrderLifecycleService {
     const payload = await request.validateUsing(claimTrackingOrderValidator)
     const numero = payload.numeroDocumento.trim()
 
+    // Fase 3: turno abierto con vehículo es obligatorio para claim.
+    // Solo el driver reclama (admin/supervisor no operan pedidos), así
+    // que la regla aplica a todo claim sin abrir brecha de rol.
     const shift = await DriverShift.query().where('userId', user.id).whereNull('endedAt').first()
-    if (!shift) {
-      return response.forbidden({
-        message: 'Debes abrir un turno con una motocarrucha antes de tomar pedidos',
+    if (!shift || !shift.vehicleId) {
+      return response.conflict({
+        message:
+          'Necesitas un turno abierto con vehículo seleccionado para tomar pedidos. Abre tu turno primero.',
       })
     }
 
@@ -63,6 +67,7 @@ class TrackingOrderLifecycleService {
     }
 
     order.vehicleId = shift.vehicleId
+    order.shiftId = shift.id
     order.status = 1
     order.transportStartedAt = DateTime.now()
     order.claimedByUserId = user.id
@@ -80,6 +85,7 @@ class TrackingOrderLifecycleService {
       message: 'Pedido asignado a tu unidad y marcado en proceso',
       numeroDocumento: order.numeroDocumento,
       vehicleId: order.vehicleId,
+      shiftId: order.shiftId,
       status: order.status,
       /** Repartidor que queda como encargado (varios pueden usar la misma MC; solo uno por pedido). */
       claimedByUserId: user.id,

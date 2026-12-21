@@ -128,6 +128,31 @@ export class TrackingOrderItemSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class TrackingOrderLocationPointSchema extends BaseModel {
+  static $columns = ['accuracyMeters', 'createdAt', 'id', 'latitude', 'longitude', 'recordedAt', 'speedMps', 'trackingOrderId', 'updatedAt', 'vehicleId'] as const
+  $columns = TrackingOrderLocationPointSchema.$columns
+  @column()
+  declare accuracyMeters: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: bigint | number
+  @column()
+  declare latitude: string
+  @column()
+  declare longitude: string
+  @column.dateTime()
+  declare recordedAt: DateTime
+  @column()
+  declare speedMps: string | null
+  @column()
+  declare trackingOrderId: bigint | number
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare vehicleId: number | null
+}
+
 export class TrackingOrderLocationSchema extends BaseModel {
   static $columns = ['accuracyMeters', 'createdAt', 'id', 'latitude', 'longitude', 'orderDocument', 'provider', 'recordedAt', 'speedMps', 'trackingOrderId', 'updatedAt', 'vehicleId'] as const
   $columns = TrackingOrderLocationSchema.$columns
@@ -175,7 +200,7 @@ export class TrackingOrderObservationSchema extends BaseModel {
 }
 
 export class TrackingOrderSchema extends BaseModel {
-  static $columns = ['adminFeedbackAt', 'adminReaction', 'claimedByUserId', 'codigoUbicacion', 'codigoVendedor', 'createdAt', 'customerName', 'descripcionPedido', 'destinationAddress', 'destinationLat', 'destinationLng', 'destinationMapsLink', 'destinationNote', 'destinationSource', 'estadoCodigo', 'id', 'invoicedAt', 'isSync', 'montoTotal', 'numeroDocumento', 'originAddress', 'originDepotCode', 'originLat', 'originLng', 'originName', 'sadevCompletedPushedAt', 'source', 'status', 'syncedAt', 'tipoFactura', 'transportStartedAt', 'updatedAt', 'vehicleId'] as const
+  static $columns = ['adminFeedbackAt', 'adminReaction', 'claimedByUserId', 'codigoUbicacion', 'codigoVendedor', 'createdAt', 'customerName', 'descripcionPedido', 'destinationAddress', 'destinationLat', 'destinationLng', 'destinationMapsLink', 'destinationNote', 'destinationSource', 'estadoCodigo', 'id', 'invoicedAt', 'isSync', 'montoTotal', 'numeroDocumento', 'originAddress', 'originDepotCode', 'originLat', 'originLng', 'originName', 'sadevCompletedPushedAt', 'shiftId', 'source', 'status', 'syncedAt', 'tipoFactura', 'transportStartedAt', 'updatedAt', 'vehicleId'] as const
   $columns = TrackingOrderSchema.$columns
   @column.dateTime()
   declare adminFeedbackAt: DateTime | null
@@ -229,6 +254,8 @@ export class TrackingOrderSchema extends BaseModel {
   declare originName: string | null
   @column.dateTime()
   declare sadevCompletedPushedAt: DateTime | null
+  @column()
+  declare shiftId: number | null
   @column()
   declare source: string
   @column()
@@ -374,13 +401,50 @@ export class VehicleExpenseSchema extends BaseModel {
   declare vehicleId: number
 }
 
+export class VehicleFuelLogSchema extends BaseModel {
+  static $columns = ['createdAt', 'createdByUserId', 'distanceKm', 'expenseId', 'id', 'litersAfter', 'litersBefore', 'litersDelta', 'note', 'orderId', 'shiftId', 'type', 'updatedAt', 'vehicleId'] as const
+  $columns = VehicleFuelLogSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare createdByUserId: number | null
+  @column()
+  declare distanceKm: string | null
+  @column()
+  declare expenseId: number | null
+  @column({ isPrimary: true })
+  declare id: bigint | number
+  @column()
+  declare litersAfter: string
+  @column()
+  declare litersBefore: string
+  @column()
+  declare litersDelta: string
+  @column()
+  declare note: string | null
+  @column()
+  declare orderId: bigint | number | null
+  @column()
+  declare shiftId: number | null
+  @column()
+  declare type: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+  @column()
+  declare vehicleId: number
+}
+
 export class VehicleSchema extends BaseModel {
-  static $columns = ['code', 'createdAt', 'id', 'imageUrl', 'name', 'odometerKm', 'operationalStatus', 'updatedAt'] as const
+  static $columns = ['avgConsumptionKmPerLiter', 'code', 'createdAt', 'currentFuelLiters', 'id', 'imageUrl', 'name', 'odometerKm', 'operationalStatus', 'tankCapacityLiters', 'updatedAt'] as const
   $columns = VehicleSchema.$columns
+  @column()
+  declare avgConsumptionKmPerLiter: string | null
   @column()
   declare code: string
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
+  @column()
+  declare currentFuelLiters: string
   @column({ isPrimary: true })
   declare id: number
   @column()
@@ -391,6 +455,8 @@ export class VehicleSchema extends BaseModel {
   declare odometerKm: string
   @column()
   declare operationalStatus: string
+  @column()
+  declare tankCapacityLiters: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }

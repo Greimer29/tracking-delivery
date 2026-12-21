@@ -48,6 +48,13 @@ class TrackingOrderCompletionService {
     await this.reconcileVehicleAfterCompleted(order)
     // Fase 1: el enlace público expira entregado + gracia (default 2h).
     try {
+      const { default: vehicleFuelService } = await import('#services/vehicle_fuel_service')
+      await vehicleFuelService.consumeForOrder(order)
+    } catch {
+      // El descuento de combustible nunca bloquea la entrega; el log
+      // es idempotente por pedido si se reintenta la finalización.
+    }
+    try {
       await publicTokenService.shortenAfterDelivery(order)
     } catch {
       // No bloquear la entrega por el acortamiento; la verificación del

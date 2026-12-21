@@ -5,11 +5,14 @@ import { applyQueueOrderForList } from '#services/tracking_orders_queue_order'
 import User from '#models/user'
 import Vehicle, { VEHICLE_STATUSES } from '#models/vehicle'
 import VehicleExpense, { VEHICLE_EXPENSE_TYPES } from '#models/vehicle_expense'
+import vehicleFuelService, { serializeVehicleFuel } from '#services/vehicle_fuel_service'
 import {
   createVehicleExpenseValidator,
   createVehicleValidator,
+  fuelCalibrationValidator,
   startDriverShiftValidator,
   updateVehicleStatusValidator,
+  updateVehicleValidator,
 } from '#validators/fleet'
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
@@ -97,6 +100,7 @@ export default class FleetController {
         imageUrl: v.imageUrl,
         operationalStatus: v.operationalStatus,
         odometerKm: Number(v.odometerKm ?? 0),
+        ...serializeVehicleFuel(v),
         expenses: summary,
       }
     })
@@ -146,6 +150,7 @@ export default class FleetController {
               name: v.name,
               imageUrl: v.imageUrl,
               operationalStatus: v.operationalStatus,
+              ...serializeVehicleFuel(v),
             }
           : null,
       },
@@ -174,7 +179,7 @@ export default class FleetController {
       await DriverShift.query({ client: trx })
         .where('userId', user.id)
         .whereNull('endedAt')
-        .update({ endedAt: DateTime.now() })
+        .update({ endedAt: DateTime.now().toUTC().toFormat('yyyy-MM-dd HH:mm:ss') })
 
       await DriverShift.create(
         {
@@ -241,7 +246,7 @@ export default class FleetController {
     await db.transaction(async (trx) => {
       await DriverShift.query({ client: trx })
         .where('id', shift.id)
-        .update({ endedAt: DateTime.now() })
+        .update({ endedAt: DateTime.now().toUTC().toFormat('yyyy-MM-dd HH:mm:ss') })
 
       const v = shift.vehicle
       if (v && v.operationalStatus === VEHICLE_STATUSES.EN_ROUTE) {
@@ -306,13 +311,24 @@ export default class FleetController {
       return response.conflict({ message: 'Ya existe una motocarrucha con ese código' })
     }
 
+    const tankCapacityLiters = payload.tankCapacityLiters ?? 0
+    const currentFuelLiters = payload.currentFuelLiters ?? 0
+    if (currentFuelLiters > tankCapacityLiters) {
+      return response.badRequest({
+        message: 'El nivel inicial no puede superar la capacidad del tanque',
+      })
+    }
     const vehicle = await Vehicle.create({
       code,
       name: payload.name.trim(),
       operationalStatus: payload.operationalStatus ?? 'active',
       odometerKm: payload.odometerKm ?? 0,
       imageUrl: payload.imageUrl?.trim() || null,
-    })
+      tankCapacityLiters,
+      currentFuelLiters,
+      avgConsumptionKmPerLiter: payload.avgConsumptionKmPerLiter ?? null,
+    } as never)
+    await vehicleFuelService.recordInitial(vehicle, user.id)
     return response.created({
       message: 'Vehículo creado',
       data: {
@@ -322,6 +338,7 @@ export default class FleetController {
         imageUrl: vehicle.imageUrl,
         operationalStatus: vehicle.operationalStatus,
         odometerKm: Number(vehicle.odometerKm ?? 0),
+        ...serializeVehicleFuel(vehicle),
       },
     })
   }
@@ -353,9 +370,104 @@ export default class FleetController {
       notes: payload.notes ?? null,
       expenseDate: payload.expenseDate ? DateTime.fromISO(payload.expenseDate) : DateTime.now(),
     })
+    // Fase 3: solo gasolina con litros/precio o tanque lleno mueve el nivel.
+    let fuel: ReturnType<typeof serializeVehicleFuel> | null = null
+    if (
+      payload.expenseType === VEHICLE_EXPENSE_TYPES.FUEL &&
+      (payload.litersAdded || payload.pricePerLiter || payload.fullTankReset)
+    ) {
+      await vehicleFuelService.refill(vehicle, {
+        litersAdded: payload.litersAdded ?? null,
+        amount: payload.amount,
+        pricePerLiter: payload.pricePerLiter ?? null,
+        fullTankReset: payload.fullTankReset ?? false,
+        expenseId: expense.id,
+        createdByUserId: user.id,
+        note: payload.notes ?? null,
+      })
+      fuel = serializeVehicleFuel(vehicle)
+    }
     return response.created({
       message: 'Gasto registrado',
       data: expense,
+      fuel,
+    })
+  }
+
+  /** Editar vehículo (admin): incluye capacidad/nivel/rendimiento. */
+  async updateVehicle({ auth, params, request, response }: HttpContext) {
+    const user = auth.getUserOrFail() as User
+    if (!user.isAdmin) {
+      return response.forbidden({ message: 'Solo administradores pueden editar vehículos' })
+    }
+    const vehicle = await Vehicle.find(Number(params.id))
+    if (!vehicle) return response.notFound({ message: 'Motocarrucha no encontrada' })
+    const payload = await request.validateUsing(updateVehicleValidator)
+    const capacity = payload.tankCapacityLiters ?? Number(vehicle.tankCapacityLiters ?? 0)
+    const current = payload.currentFuelLiters ?? Number(vehicle.currentFuelLiters ?? 0)
+    if (current > capacity) {
+      return response.badRequest({
+        message: 'El nivel de combustible no puede superar la capacidad del tanque',
+      })
+    }
+    if (payload.name !== undefined) vehicle.name = payload.name.trim()
+    if (payload.operationalStatus !== undefined)
+      vehicle.operationalStatus = payload.operationalStatus
+    if (payload.odometerKm !== undefined) vehicle.odometerKm = payload.odometerKm
+    if (payload.imageUrl !== undefined) vehicle.imageUrl = payload.imageUrl?.trim() || null
+    vehicle.tankCapacityLiters = capacity
+    vehicle.currentFuelLiters = current
+    if (payload.avgConsumptionKmPerLiter !== undefined)
+      vehicle.avgConsumptionKmPerLiter = payload.avgConsumptionKmPerLiter
+    await vehicle.save()
+    return response.ok({
+      message: 'Vehículo actualizado',
+      data: {
+        id: vehicle.id,
+        code: vehicle.code,
+        name: vehicle.name,
+        operationalStatus: vehicle.operationalStatus,
+        odometerKm: Number(vehicle.odometerKm ?? 0),
+        ...serializeVehicleFuel(vehicle),
+      },
+    })
+  }
+
+  /** Calibración manual de combustible (admin/supervisor). */
+  async fuelCalibration({ auth, params, request, response }: HttpContext) {
+    const user = auth.getUserOrFail() as User
+    if (!user.isAdmin && user.role !== 'supervisor') {
+      return response.forbidden({
+        message: 'Solo administradores o supervisores pueden calibrar combustible',
+      })
+    }
+    const vehicle = await Vehicle.find(Number(params.id))
+    if (!vehicle) return response.notFound({ message: 'Motocarrucha no encontrada' })
+    const payload = await request.validateUsing(fuelCalibrationValidator)
+    const capacity = Number(vehicle.tankCapacityLiters ?? 0)
+    if (capacity <= 0) {
+      return response.badRequest({
+        message: 'Configura primero la capacidad del tanque del vehículo',
+      })
+    }
+    const target =
+      payload.currentFuelLiters ??
+      (payload.fuelPercent !== undefined ? (capacity * payload.fuelPercent) / 100 : null)
+    if (target === null) {
+      return response.badRequest({
+        message: 'Indica currentFuelLiters o fuelPercent para calibrar',
+      })
+    }
+    const result = await vehicleFuelService.calibrate(vehicle, target, user.id, payload.note)
+    return response.ok({
+      message: 'Combustible calibrado',
+      data: {
+        id: vehicle.id,
+        code: vehicle.code,
+        litersBefore: result.before,
+        litersAfter: result.after,
+        ...serializeVehicleFuel(vehicle),
+      },
     })
   }
 
@@ -538,6 +650,7 @@ export default class FleetController {
         name: vehicle.name,
         imageUrl: vehicle.imageUrl,
         operationalStatus: vehicle.operationalStatus,
+        ...serializeVehicleFuel(vehicle),
       },
       expensesByMonth,
       histogram,

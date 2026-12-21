@@ -30,6 +30,17 @@ export default class Vehicle extends BaseModel {
   @column({ columnName: 'odometer_km' })
   declare odometerKm: number
 
+  /** Capacidad del tanque en litros; 0 = sin configurar. */
+  @column({ columnName: 'tank_capacity_liters' })
+  declare tankCapacityLiters: number
+
+  @column({ columnName: 'current_fuel_liters' })
+  declare currentFuelLiters: number
+
+  /** Rendimiento promedio km/L; null = sin configurar. */
+  @column({ columnName: 'avg_consumption_km_per_liter' })
+  declare avgConsumptionKmPerLiter: number | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 

@@ -94,6 +94,9 @@ export default await Env.create(new URL('../', import.meta.url), {
   BRIDGE_QUEUE_DB_PATH: Env.schema.string.optional(),
   BRIDGE_ALLOW_ENV_KEY_FALLBACK: Env.schema.boolean.optional(),
 
+  // Flota/combustible (Fase 3): umbral % de nivel bajo (default 20).
+  FUEL_LOW_THRESHOLD_PERCENT: Env.schema.number.optional(),
+
   // Contraseña del seeder demo (solo entornos no producción)
   DEMO_USER_PASSWORD: Env.schema.string.optional(),
 })
