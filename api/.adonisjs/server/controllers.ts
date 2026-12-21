@@ -15,5 +15,8 @@ export const controllers = {
   PublicTokens: () => import('#controllers/public_tokens_controller'),
   PublicTracking: () => import('#controllers/public_tracking_controller'),
   Sadev: () => import('#controllers/sadev_controller'),
+  TrackingOrderErp: () => import('#controllers/tracking_order_erp_controller'),
+  TrackingOrderLifecycle: () => import('#controllers/tracking_order_lifecycle_controller'),
+  TrackingOrderLocation: () => import('#controllers/tracking_order_location_controller'),
   TrackingOrders: () => import('#controllers/tracking_orders_controller'),
 }

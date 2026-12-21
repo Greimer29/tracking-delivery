@@ -12,6 +12,11 @@ import router from '@adonisjs/core/services/router'
 import { controllers } from '#generated/controllers'
 const SaDevController = () => import('#controllers/sadev_controller')
 const TrackingOrdersController = () => import('#controllers/tracking_orders_controller')
+const TrackingOrderLifecycleController = () =>
+  import('#controllers/tracking_order_lifecycle_controller')
+const TrackingOrderLocationController = () =>
+  import('#controllers/tracking_order_location_controller')
+const TrackingOrderErpController = () => import('#controllers/tracking_order_erp_controller')
 const AdminUsersController = () => import('#controllers/admin_users_controller')
 const AdminStatsController = () => import('#controllers/admin_stats_controller')
 const AdminWarehousesController = () => import('#controllers/admin_warehouses_controller')
@@ -53,41 +58,41 @@ router
             router.get('sadev/pedidos', [SaDevController, 'pedidos'])
           })
           .use(middleware.role(['admin', 'supervisor']))
-        router.post('pedidos/sync', [TrackingOrdersController, 'sync'])
-        router.post('pedidos/claim', [TrackingOrdersController, 'claim'])
-        router.post('pedidos/complete', [TrackingOrdersController, 'complete'])
+        router.post('pedidos/sync', [TrackingOrderErpController, 'sync'])
+        router.post('pedidos/claim', [TrackingOrderLifecycleController, 'claim'])
+        router.post('pedidos/complete', [TrackingOrderLifecycleController, 'complete'])
         router.post('pedidos/:numeroDocumento/location', [
-          TrackingOrdersController,
+          TrackingOrderLocationController,
           'publishLocation',
         ])
         router.patch('pedidos/transport-reaction', [
-          TrackingOrdersController,
+          TrackingOrderLifecycleController,
           'updateTransportReaction',
         ])
         router.patch('pedidos/:numeroDocumento/destination', [
-          TrackingOrdersController,
+          TrackingOrderLocationController,
           'updateDestination',
         ])
         router.delete('pedidos/transport-observations/:id', [
-          TrackingOrdersController,
+          TrackingOrderLifecycleController,
           'destroyTransportObservation',
         ])
         router.get('pedidos/:numeroDocumento/transport-observations', [
-          TrackingOrdersController,
+          TrackingOrderLifecycleController,
           'listTransportObservations',
         ])
         router.post('pedidos/:numeroDocumento/transport-observations', [
-          TrackingOrdersController,
+          TrackingOrderLifecycleController,
           'storeTransportObservation',
         ])
         router.get('pedidos/stored', [TrackingOrdersController, 'index'])
         router.get('pedidos/dashboard', [TrackingOrdersController, 'dashboard'])
         router.get('pedidos/:numeroDocumento/destination-preview', [
-          TrackingOrdersController,
+          TrackingOrderLocationController,
           'previewDestination',
         ])
         router.get('pedidos/:numeroDocumento/live-location', [
-          TrackingOrdersController,
+          TrackingOrderLocationController,
           'liveLocation',
         ])
         router.get('pedidos/:numeroDocumento/timeline', [
