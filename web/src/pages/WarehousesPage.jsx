@@ -78,7 +78,7 @@ export default function WarehousesPage() {
             <button type="button" className="fleet-btn-refresh" onClick={() => void load()} disabled={loading}>
               {loading ? 'Actualizando…' : 'Actualizar'}
             </button>
-            <Link to="/admin/warehouses/new" className="fleet-btn-new fleet-warehouses-new-link">
+            <Link to="/depositos/nuevo" className="fleet-btn-new fleet-warehouses-new-link">
               + Nuevo depósito
             </Link>
           </div>
@@ -121,7 +121,7 @@ export default function WarehousesPage() {
                     <td colSpan={5}>
                       <p className="fleet-page-sub" style={{ margin: '1rem 0' }}>
                         No hay depósitos.{' '}
-                        <Link to="/admin/warehouses/new" className="fleet-warehouses-inline-link">
+                        <Link to="/depositos/nuevo" className="fleet-warehouses-inline-link">
                           Crear el primero
                         </Link>
                         .
@@ -144,7 +144,7 @@ export default function WarehousesPage() {
                       <td>
                         <div className="fleet-admin-user-actions">
                           <Link
-                            to={`/admin/warehouses/${w.id}/edit`}
+                            to={`/depositos/${w.id}`}
                             className="fleet-admin-user-btn fleet-admin-user-btn--approve"
                             aria-busy={busy}
                           >

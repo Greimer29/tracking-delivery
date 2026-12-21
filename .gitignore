@@ -1,23 +1,46 @@
+# Dependencies
 node_modules/
-dist/
-build/
-.env
-.env.*
-!.env.example
-.DS_Store
-coverage/
-tmp/
-*.log
+
+# Local backups and editor/agent config
+_legacy_backup/
+_bridge_queue/
+.cursor/
 .expo/
 .idea/
 .vscode/
+.DS_Store
 
-# Backups temporales del proceso de refactor/cleanup
-_legacy_backup/
+# Environment files (real secrets) - keep examples and test config
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+!.env.railway.example
+!**/.env.railway.example
+!.env.test
+!**/.env.test
 
-# Backups del bridge ETL
-_bridge_queue/
+# Database dumps
+*.sql
 
-# Logs locales
+# Signing keys / certificates
+*.jks
+*.keystore
+keystore.properties
+*.pem
+*.key
+
+# Logs
+bridge.log
+*.log
 storage/logs/
 
+# Build outputs / temporales
+dist/
+build/
+coverage/
+tmp/
+.gradle/
+**/local.properties

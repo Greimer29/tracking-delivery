@@ -1,27 +1,118 @@
+# LoboGo — stack 100% local (Fase 0).
+#
+#   docker compose up -d --build
+#   Web:  http://localhost:8080   (nginx; proxy /api/ y /ws/ -> api:3333)
+#   API:  http://localhost:3333   (GET / -> {"hello":"world"})
+#   MySQL: localhost:${MYSQL_PORT:-3306}
+#
+# Los valores por defecto de abajo son SOLO para desarrollo local y se pueden
+# sobrescribir exportando las variables o con un archivo .env en la raíz
+# (ignorado por git). Nunca uses estos defaults fuera de tu máquina.
+# Railway NO forma parte de este stack y no se toca en esta fase.
+#
+# Bridge (opcional, nunca arranca por defecto):
+#   docker compose --profile bridge up -d bridge
+# Requiere api/.env local con SQLSERVER_* y BRIDGE_* (ver api/.env.example).
+
 services:
-  # Bridge ETL: única conexión local con SQL Server corporativo.
-  # Lee SADEV/SAFACT/SAITEMFAC y envía facturas pendientes a Railway.
+  mysql:
+    image: mysql:8
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-lobogo}
+      MYSQL_USER: ${MYSQL_USER:-lobogo}
+      # Solo local; sobrescribir con MYSQL_PASSWORD en tu entorno.
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-lobogo_local}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_local}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-root_local}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: "0.0.0.0"
+      PORT: "3333"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TZ: ${TZ:-UTC}
+      # Solo local; generar una real con `node ace generate:key` para uso propio.
+      APP_KEY: ${APP_KEY:-lobogo-local-dev-key-change-me-0123456789}
+      APP_URL: ${APP_URL:-http://127.0.0.1:3333}
+      SESSION_DRIVER: cookie
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173,http://localhost:8080,capacitor://localhost}
+      CORS_ALLOW_LAN: "true"
+      MYSQL_TRACKING_HOST: mysql
+      MYSQL_TRACKING_PORT: "3306"
+      MYSQL_TRACKING_DATABASE: ${MYSQL_DATABASE:-lobogo}
+      MYSQL_TRACKING_USER: ${MYSQL_USER:-lobogo}
+      MYSQL_TRACKING_PASSWORD: ${MYSQL_PASSWORD:-lobogo_local}
+      MYSQL_TRACKING_SSL: "false"
+      RUN_MIGRATIONS_ON_BOOT: "true"
+      RUN_DEMO_SEED_ON_BOOT: ${RUN_DEMO_SEED_ON_BOOT:-false}
+    ports:
+      - "${API_PORT:-3333}:3333"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3333/"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        # Vacío = mismo origen; nginx proxya /api/ y /ws/ hacia la API local.
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
+        VITE_GOOGLE_MAPS_API_KEY: ${VITE_GOOGLE_MAPS_API_KEY:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+  # Bridge ETL corporativo: vive dentro del workspace api
+  # (api/commands/bridge_run.ts + api/app/services/bridge_service.ts).
+  # Solo arranca con --profile bridge y lee su configuración de api/.env.
   bridge:
+    profiles: ["bridge"]
     build:
       context: .
       dockerfile: api/Dockerfile
     restart: unless-stopped
     command: ["node", "build/ace.js", "bridge:run"]
     env_file:
-      - api/.env
+      - path: api/.env
+        required: false
     environment:
       NODE_ENV: production
-      LOG_LEVEL: info
-      # Conexión a SQL Server corporativo (host del Docker)
-      SQLSERVER_HOST: host.docker.internal
-      SQLSERVER_SCHEMA: dbo
-      SQLSERVER_TABLE_SADEV: SADEV
-      SQLSERVER_TABLE_SAFACT: SAFACT
-      SQLSERVER_TABLE_SAITEMFAC: SAITEMFAC
+      HOST: "0.0.0.0"
+      PORT: "3333"
+      RUN_MIGRATIONS_ON_BOOT: "false"
+      RUN_DEMO_SEED_ON_BOOT: "false"
+      SQLSERVER_HOST: ${SQLSERVER_HOST:-host.docker.internal}
+      SQLSERVER_SCHEMA: ${SQLSERVER_SCHEMA:-dbo}
+      SQLSERVER_TABLE_SADEV: ${SQLSERVER_TABLE_SADEV:-SADEV}
+      SQLSERVER_TABLE_SAFACT: ${SQLSERVER_TABLE_SAFACT:-SAFACT}
+      SQLSERVER_TABLE_SAITEMFAC: ${SQLSERVER_TABLE_SAITEMFAC:-SAITEMFAC}
     extra_hosts:
       - "host.docker.internal:host-gateway"
-      - "BASS:host-gateway"
 
-  # NOTA: el servicio "web" se agregará cuando el panel de warehouses
-  # (Entregable B) esté listo. Mientras tanto, para desarrollo del web
-  # usar `cd web && npm run dev`.
+volumes:
+  mysql_data:

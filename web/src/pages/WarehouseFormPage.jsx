@@ -119,7 +119,7 @@ export default function WarehouseFormPage() {
       } else {
         await updateWarehouse(id, buildPayload())
       }
-      navigate('/admin/warehouses', { state: { warehouseSuccess: 'Depósito guardado.' } })
+      navigate('/depositos', { state: { warehouseSuccess: 'Depósito guardado.' } })
     } catch (err) {
       if (isAuthError(err)) {
         navigate('/login', { replace: true })
@@ -256,7 +256,7 @@ export default function WarehouseFormPage() {
           </label>
 
           <div className="fleet-warehouse-actions">
-            <Link to="/admin/warehouses" className="fleet-warehouse-actions__cancel">
+            <Link to="/depositos" className="fleet-warehouse-actions__cancel">
               Cancelar
             </Link>
             <button type="submit" className="fleet-btn-new" disabled={saving}>

@@ -1,0 +1,146 @@
+.orb {
+  padding: 0.4rem 0.85rem 0.5rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(15, 23, 42, 0.35);
+}
+
+.orb__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+}
+
+.orb__trigger {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(30, 41, 59, 0.75);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition:
+    transform 0.16s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.orb__trigger:hover:not(:disabled) {
+  transform: scale(1.06);
+  border-color: rgba(56, 189, 248, 0.4);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.1);
+}
+
+.orb__trigger--readonly {
+  cursor: default;
+  opacity: 0.95;
+}
+
+.orb__trigger--readonly:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.orb__trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.orb__trigger--busy {
+  pointer-events: none;
+}
+
+.orb__trigger-face {
+  font-size: 1rem;
+  line-height: 1;
+  display: block;
+}
+
+/* Badge emergente (portal a body) */
+.orb-popover {
+  position: fixed;
+  z-index: 9500;
+  transform: translateX(-50%);
+  animation: orbPopoverIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes orbPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(6px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+.orb-popover__inner {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.35rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: linear-gradient(165deg, rgba(36, 48, 71, 0.98) 0%, rgba(22, 30, 48, 0.98) 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset,
+    0 12px 40px rgba(0, 0, 0, 0.55),
+    0 0 24px rgba(56, 189, 248, 0.08);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.orb-popover__pick {
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: transform 0.14s ease;
+}
+
+.orb-popover__pick:hover:not(:disabled) {
+  transform: scale(1.12);
+}
+
+.orb-popover__pick:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.orb-popover__pick--active {
+  box-shadow: 0 0 0 2px rgba(167, 139, 250, 0.45);
+  border-radius: 50%;
+}
+
+.orb-popover__emoji {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.orb__error {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  color: #fecaca;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-popover {
+    animation: none;
+  }
+
+  .orb__trigger:hover:not(:disabled),
+  .orb-popover__pick:hover:not(:disabled) {
+    transform: none;
+  }
+}

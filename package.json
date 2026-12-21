@@ -2,27 +2,30 @@
   "name": "tracking-delivery",
   "private": true,
   "version": "0.1.0",
-  "description": "Monorepo base for tracking delivery platform",
+  "description": "LoboGo: monorepo de tracking y gestión de entregas (api + web; bridge dentro de api)",
   "workspaces": [
     "api",
     "web"
   ],
   "scripts": {
-    "bootstrap": "npm run bootstrap:api && npm run bootstrap:web",
-    "bootstrap:api": "npm create adonisjs@latest api",
-    "bootstrap:web": "npm create vite@latest web -- --template react",
-    "up": "docker compose up -d --build",
-    "down": "docker compose down",
-    "logs": "docker compose logs -f bridge",
-    "dev:web": "npm --workspace web run dev",
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev:api\" \"wait-on -t 120000 http://127.0.0.1:3333 && npm run dev:web\"",
     "dev:api": "npm --workspace api run dev",
+    "dev:web": "npm --workspace web run dev",
     "dev:bridge": "npm --workspace api run bridge",
+    "build": "npm run build:api && npm run build:web",
     "build:api": "npm --workspace api run build",
     "build:web": "npm --workspace web run build",
     "build:web:android": "npm --workspace web run build:android",
     "open:web:android": "npm --workspace web run cap:open:android",
-    "test:api": "npm --workspace api run test",
+    "typecheck": "npm --workspace api run typecheck",
+    "test": "npm --workspace api run test",
     "lint": "npm --workspace api run lint && npm --workspace web run lint",
+    "lint:api": "npm --workspace api run lint",
+    "lint:web": "npm --workspace web run lint",
+    "check:repo": "sh scripts/check-repo.sh",
+    "up": "docker compose up -d --build",
+    "down": "docker compose down",
+    "logs": "docker compose logs -f",
     "docker:api": "docker build -f api/Dockerfile -t tracking-api:local .",
     "docker:web": "docker build -f web/Dockerfile -t tracking-web:local ."
   },
@@ -31,6 +34,6 @@
     "wait-on": "^8.0.5"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=24.0.0"
   }
 }
