@@ -1,0 +1,19 @@
+**/node_modules
+**/.git
+**/.expo
+**/dist
+**/build
+# Nunca enviar secretos al daemon de build.
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.railway.example
+!**/.env.test
+*.sql
+*.jks
+keystore.properties
+_legacy_backup
+_bridge_queue
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

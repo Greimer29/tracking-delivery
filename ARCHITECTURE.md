@@ -1,45 +1,64 @@
-# Arquitectura LoboGold Tracking
+# Arquitectura LoboGo
 
-## Decisión principal
+## Estado actual (Fase 0: local-first)
 
-Railway (API + MySQL) es la **única fuente de verdad** para datos de tracking.
-
-## Razones
-
-1. El sync bidireccional Local <-> Railway tenía fallas estructurales por conectividad y coordinación.
-2. La convergencia por eventos (outbox/reconcile + LWW) elevaba complejidad operativa y riesgo de drift.
-3. Un único origen simplifica consistencia, observabilidad y soporte.
-
-## Flujo operativo
+El desarrollo y la validación son **100% locales**. Railway existe como
+destino histórico/futuro, pero **no se toca ni se despliega en esta fase** y
+no es la fuente activa de trabajo.
 
 ```text
-SQL Server corporativo -> Bridge local -> Railway API -> Railway MySQL
+                         ┌─────────────────────────────┐
+  Navegador / Capacitor  │  web (React + Vite)         │
+  ─────────────────────► │  dev: Vite :5173 (proxy)    │
+                         │  docker: nginx :8080 (proxy)│
+                         └──────────────┬──────────────┘
+                                        │ /api/  +  /ws/ (mismo origen)
+                         ┌──────────────▼──────────────┐
+                         │  api (AdonisJS 7, :3333)    │
+                         │  REST /api/v1/...           │
+                         │  WS /ws/public-tracking     │
+                         └──────────────┬──────────────┘
+                                        │
+                         ┌──────────────▼──────────────┐
+                         │  MySQL 8 local (lobogo)     │
+                         └─────────────────────────────┘
+
+  SQL Server corporativo ──► Bridge (opcional) ──► API
+  (SADEV/SAFACT/SAITEMFAC)   dentro de api/:
+                             commands/bridge_run.ts
+                             app/services/bridge_service.ts
 ```
 
-- El bridge local consulta SADEV/SAFACT/SAITEMFAC.
-- El bridge hace `POST` autenticado a `/api/v1/internal/orders/from-corporate`.
-- Railway aplica upsert idempotente por `numeroDocumento`.
-- Clientes web/móvil consumen directamente Railway (REST + websocket).
+## Piezas
 
-## Por qué el bridge es unidireccional
+- **`api/`** — AdonisJS 7 + Lucid. Dominio tracking (pedidos, flota,
+  depósitos, usuarios/roles), tracking público con WebSocket montado en el
+  mismo puerto HTTP (`/ws/public-tracking`) y endpoint interno corporativo
+  que consume el bridge.
+- **`web/`** — React 19 + Vite. Panel de pedidos/flota/depósitos, mapa en
+  vivo y build Capacitor Android (`web/android/`). En local llama a la API
+  por el mismo origen: Vite (dev) o nginx (Docker) proxya `/api/` y `/ws/`.
+- **Bridge** — no es un workspace: es un comando del workspace `api`
+  (`node ace bridge:run`, script raíz `npm run dev:bridge`, servicio compose
+  con profile `bridge`). Lee el corporativo y empuja pedidos de forma
+  idempotente por `numeroDocumento`. Nunca arranca por defecto.
+- **MySQL local** — única base del stack local; las migraciones viven en
+  `api/database/migrations/` y corren al arrancar la API en Docker
+  (`RUN_MIGRATIONS_ON_BOOT=true`) o con `node ace migration:run` sin Docker.
 
-- El corporativo se trata como origen transaccional del dominio de facturación.
-- El tracking operativo vive centralizado en Railway para clientes y tiempo real.
-- Evitamos estado distribuido en dos MySQL sincronizados entre sí.
+## Decisiones de la Fase 0
 
-## Manejo de caídas de Railway
+1. Un solo monorepo con workspaces reales: `api` y `web`. Sin `mobile`
+   (Capacitor vive en `web/`) ni `integrator` (legacy eliminado).
+2. CI de solo validación (`.github/workflows/ci.yml`): sin publicación de
+   imágenes y sin despliegues.
+3. Stack local canónico en `docker-compose.yml` (MySQL + API + Web); el
+   antiguo `docker-compose.dev.yml` y los runbooks del esquema de
+   sincronización bidireccional se eliminaron (el historial git los conserva).
+4. `_legacy_backup/` queda como copia local ignorada, fuera del repo.
 
-- Si Railway responde con error o timeout:
-  - la factura se encola en `_bridge_queue/failed_invoices.json`;
-  - se reintenta con backoff exponencial (1, 2, 4, 8, 16, 32 segundos);
-  - se registra cada intento en `api/storage/logs/bridge.log`.
-- Al recuperar Railway, el bridge drena la cola en ciclos posteriores.
+## Futuro (fuera de esta fase)
 
-## Escalabilidad futura
-
-1. Ejecutar múltiples bridges solo con coordinación por partición/documento si se requiere paralelismo.
-2. Reemplazar cola JSON por broker (SQS, RabbitMQ, Redis Streams) para mayor throughput.
-3. Añadir monitoreo y alertas:
-   - tamaño de cola de fallos;
-   - tiempo desde último sync exitoso;
-   - tasa de errores HTTP en bridge.
+Cuando se decida retomar un despliegue (p. ej. Railway), se hará como fase
+propia: variables por entorno, migraciones controladas y verificación previa
+en local. Nada de eso está activo hoy.

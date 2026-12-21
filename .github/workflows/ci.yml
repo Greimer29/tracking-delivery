@@ -1,0 +1,43 @@
+name: CI
+
+# Solo validación. Este workflow NO despliega nada (sin DockerHub, sin Railway).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Saneamiento del repo (secretos, migraciones, workspaces)
+        run: sh scripts/check-repo.sh
+      - name: Instalar dependencias (workspaces api + web)
+        run: npm ci
+      - name: Typecheck API
+        run: npm run typecheck
+      - name: Tests API
+        run: npm test
+      - name: Build API
+        run: npm run build:api
+      # Deuda preexistente (Fase 0, 2026-12-21): lint web = 26 errores,
+      # lint api = 54 errores. Se ejecutan y quedan visibles en el log,
+      # pero no bloquean hasta que se salde la deuda en una fase propia.
+      - name: Lint web (deuda preexistente, no bloqueante)
+        continue-on-error: true
+        run: npm run lint:web
+      - name: Lint api (deuda preexistente, no bloqueante)
+        continue-on-error: true
+        run: npm run lint:api
+      - name: Build web
+        run: npm run build:web
