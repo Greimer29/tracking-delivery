@@ -26,6 +26,7 @@ const InternalCorporateOrdersController = () =>
   import('#controllers/internal_corporate_orders_controller')
 const PublicTokensController = () => import('#controllers/public_tokens_controller')
 const AdminErpConfigController = () => import('#controllers/admin_erp_config_controller')
+const AdminReportsController = () => import('#controllers/admin_reports_controller')
 
 router.get('/', () => {
   return { hello: 'world' }
@@ -152,6 +153,17 @@ router
       .as('admin')
       .use([middleware.auth(), middleware.role(['admin'])])
 
+    // Reportes Fase 3: admin/supervisor.
+    router
+      .group(() => {
+        router.get('employees', [AdminReportsController, 'employees'])
+        router.get('vehicles', [AdminReportsController, 'vehicles'])
+        router.get('shifts', [AdminReportsController, 'shifts'])
+      })
+      .prefix('admin/reports')
+      .as('admin.reports')
+      .use([middleware.auth(), middleware.role(['admin', 'supervisor'])])
+
     router
       .group(() => {
         router.get('stats', [FleetController, 'stats'])
@@ -161,6 +173,8 @@ router
         router.post('shifts/end', [FleetController, 'endShift'])
         router.get('vehicles/:id/panel', [FleetController, 'vehiclePanel'])
         router.patch('vehicles/:id/status', [FleetController, 'updateVehicleStatus'])
+        router.patch('vehicles/:id', [FleetController, 'updateVehicle'])
+        router.post('vehicles/:id/fuel-calibration', [FleetController, 'fuelCalibration'])
         router.post('vehicles', [FleetController, 'createVehicle'])
         router.post('expenses', [FleetController, 'createExpense'])
       })
