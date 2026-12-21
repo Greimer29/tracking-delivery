@@ -6,7 +6,9 @@ const dbConfig = defineConfig({
   /**
    * Default connection used for all queries.
    */
-  connection: 'mysql_tracking',
+  // En test se usa SQLite local (tmp/test-db.sqlite3) para que la suite
+  // funcional corra sin MySQL; el resto de entornos usa MySQL tracking.
+  connection: env.get('NODE_ENV') === 'test' ? 'sqlite' : 'mysql_tracking',
 
   connections: {
     /**
@@ -16,7 +18,7 @@ const dbConfig = defineConfig({
       client: 'better-sqlite3',
 
       connection: {
-        filename: app.tmpPath('db.sqlite3'),
+        filename: app.tmpPath(env.get('NODE_ENV') === 'test' ? 'test-db.sqlite3' : 'db.sqlite3'),
       },
 
       /**

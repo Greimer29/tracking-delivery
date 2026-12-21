@@ -1,6 +1,6 @@
 # Arquitectura LoboGo
 
-## Estado actual (Fase 0: local-first)
+## Estado actual (Fase 1: seguridad, local-first)
 
 El desarrollo y la validación son **100% locales**. Railway existe como
 destino histórico/futuro, pero **no se toca ni se despliega en esta fase** y
@@ -62,3 +62,16 @@ no es la fuente activa de trabajo.
 Cuando se decida retomar un despliegue (p. ej. Railway), se hará como fase
 propia: variables por entorno, migraciones controladas y verificación previa
 en local. Nada de eso está activo hoy.
+
+## Seguridad (Fase 1)
+
+- Autorización por rol con middleware reutilizable (`role`): `admin`
+  estricto en `/admin/*`, `admin`/`supervisor` en datos corporativos crudos
+  y gestión de enlaces públicos; el flujo operativo driver/operador sigue
+  con auth + reglas de propiedad existentes (turno/unidad).
+- Tracking público solo por token cifrado AES-256-GCM revocable
+  (`PublicTokenService`, tabla `tracking_public_tokens` con SHA-256 del
+  token). Sin acceso por `numeroDocumento`, sin métricas públicas, con
+  rate limiting por IP y DTO seguro para el cliente final.
+- WebSocket cerrado por defecto: suscripción con token público (aislada a
+  un pedido, payload saneado) o con access token interno del panel.

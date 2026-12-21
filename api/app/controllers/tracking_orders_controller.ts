@@ -724,9 +724,14 @@ export default class TrackingOrdersController {
       trackingRealtimeMetricsService.markLocationRejected()
       return response.notFound({ message: 'Pedido no encontrado' })
     }
-    if (user.isDriver && (order.vehicleId ?? null) === null) {
-      trackingRealtimeMetricsService.markLocationRejected()
-      return response.forbidden({ message: 'Pedido sin unidad asignada' })
+    if (user.isDriver) {
+      const shift = await DriverShift.query().where('userId', user.id).whereNull('endedAt').first()
+      if (!shift || Number(order.vehicleId) !== Number(shift.vehicleId)) {
+        trackingRealtimeMetricsService.markLocationRejected()
+        return response.forbidden({
+          message: 'Solo puedes publicar ubicación de pedidos de tu unidad en turno activo',
+        })
+      }
     }
 
     const nowMs = Date.now()

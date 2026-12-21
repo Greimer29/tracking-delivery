@@ -122,6 +122,30 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[1,"numeroDocumento"],[0,"live-location"]],
     types: placeholder as Registry['tracking.tracking_orders.live_location']['types'],
   },
+  'tracking.public_tracking.timeline_by_document': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/tracking/pedidos/:numeroDocumento/timeline',
+    tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[1,"numeroDocumento"],[0,"timeline"]],
+    types: placeholder as Registry['tracking.public_tracking.timeline_by_document']['types'],
+  },
+  'tracking.public_tokens.store': {
+    methods: ["POST"],
+    pattern: '/api/v1/tracking/pedidos/:numeroDocumento/public-token',
+    tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[1,"numeroDocumento"],[0,"public-token"]],
+    types: placeholder as Registry['tracking.public_tokens.store']['types'],
+  },
+  'tracking.public_tokens.show': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/tracking/pedidos/:numeroDocumento/public-token',
+    tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[1,"numeroDocumento"],[0,"public-token"]],
+    types: placeholder as Registry['tracking.public_tokens.show']['types'],
+  },
+  'tracking.public_tokens.destroy': {
+    methods: ["DELETE"],
+    pattern: '/api/v1/tracking/pedidos/:numeroDocumento/public-token',
+    tokens: [[0,"api"],[0,"v1"],[0,"tracking"],[0,"pedidos"],[1,"numeroDocumento"],[0,"public-token"]],
+    types: placeholder as Registry['tracking.public_tokens.destroy']['types'],
+  },
   'admin.admin_users.index': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/admin/users',
@@ -182,6 +206,12 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"admin"],[0,"warehouses"],[1,"id"]],
     types: placeholder as Registry['admin.admin_warehouses.destroy']['types'],
   },
+  'admin.public_tracking.metrics': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/admin/public-metrics',
+    tokens: [[0,"api"],[0,"v1"],[0,"admin"],[0,"public-metrics"]],
+    types: placeholder as Registry['admin.public_tracking.metrics']['types'],
+  },
   'fleet.fleet.stats': {
     methods: ["GET","HEAD"],
     pattern: '/api/v1/fleet/stats',
@@ -236,23 +266,23 @@ const routes = {
     tokens: [[0,"api"],[0,"v1"],[0,"fleet"],[0,"expenses"]],
     types: placeholder as Registry['fleet.fleet.create_expense']['types'],
   },
-  'public.public_tracking.latest_location': {
+  'public.public_tracking.track': {
     methods: ["GET","HEAD"],
-    pattern: '/api/v1/public/orders/:numeroDocumento/location',
-    tokens: [[0,"api"],[0,"v1"],[0,"public"],[0,"orders"],[1,"numeroDocumento"],[0,"location"]],
-    types: placeholder as Registry['public.public_tracking.latest_location']['types'],
+    pattern: '/api/v1/public/track/:token',
+    tokens: [[0,"api"],[0,"v1"],[0,"public"],[0,"track"],[1,"token"]],
+    types: placeholder as Registry['public.public_tracking.track']['types'],
+  },
+  'public.public_tracking.location': {
+    methods: ["GET","HEAD"],
+    pattern: '/api/v1/public/track/:token/location',
+    tokens: [[0,"api"],[0,"v1"],[0,"public"],[0,"track"],[1,"token"],[0,"location"]],
+    types: placeholder as Registry['public.public_tracking.location']['types'],
   },
   'public.public_tracking.timeline': {
     methods: ["GET","HEAD"],
-    pattern: '/api/v1/public/orders/:numeroDocumento/timeline',
-    tokens: [[0,"api"],[0,"v1"],[0,"public"],[0,"orders"],[1,"numeroDocumento"],[0,"timeline"]],
+    pattern: '/api/v1/public/track/:token/timeline',
+    tokens: [[0,"api"],[0,"v1"],[0,"public"],[0,"track"],[1,"token"],[0,"timeline"]],
     types: placeholder as Registry['public.public_tracking.timeline']['types'],
-  },
-  'public.public_tracking.metrics': {
-    methods: ["GET","HEAD"],
-    pattern: '/api/v1/public/metrics',
-    tokens: [[0,"api"],[0,"v1"],[0,"public"],[0,"metrics"]],
-    types: placeholder as Registry['public.public_tracking.metrics']['types'],
   },
   'internal.internal_corporate_orders.from_corporate': {
     methods: ["POST"],

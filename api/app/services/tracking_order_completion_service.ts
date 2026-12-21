@@ -1,5 +1,6 @@
 import TrackingOrder from '#models/tracking_order'
 import Vehicle, { VEHICLE_STATUSES } from '#models/vehicle'
+import publicTokenService from '#services/public_token_service'
 import saDevService from '#services/sadev_service'
 import env from '#start/env'
 import { DateTime } from 'luxon'
@@ -45,6 +46,13 @@ class TrackingOrderCompletionService {
 
   private async runCompletionSideEffects(order: TrackingOrder) {
     await this.reconcileVehicleAfterCompleted(order)
+    // Fase 1: el enlace público expira entregado + gracia (default 2h).
+    try {
+      await publicTokenService.shortenAfterDelivery(order)
+    } catch {
+      // No bloquear la entrega por el acortamiento; la verificación del
+      // token aplica la misma gracia aunque la fila no se actualice.
+    }
   }
 
   async completeByNumeroDocumento(

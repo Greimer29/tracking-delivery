@@ -56,7 +56,9 @@ export default class FleetController {
     })
   }
 
-  async stats({ response }: HttpContext) {
+  async stats({ auth, response }: HttpContext) {
+    const user = auth.getUserOrFail() as User
+    const hideExpenses = user.isDriver
     const vehicles = await Vehicle.query().preload('expenses')
     const totals = {
       overall: 0,
@@ -102,8 +104,12 @@ export default class FleetController {
     return response.ok({
       totalVehicles: vehicles.length,
       outOfService: byVehicle.filter((v) => v.operationalStatus === 'out_of_service').length,
-      totals,
-      vehicles: byVehicle,
+      // El repartidor solo necesita la lista de unidades para abrir turno;
+      // los totales de gastos son información administrativa.
+      totals: hideExpenses ? null : totals,
+      vehicles: hideExpenses
+        ? byVehicle.map(({ expenses: _expenses, ...rest }) => rest)
+        : byVehicle,
     })
   }
 

@@ -255,6 +255,58 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/tracking_orders_controller').default['liveLocation']>>>
     }
   }
+  'tracking.public_tracking.timeline_by_document': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/tracking/pedidos/:numeroDocumento/timeline'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { numeroDocumento: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['timelineByDocument']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['timelineByDocument']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['timelineByDocument']>>>
+    }
+  }
+  'tracking.public_tokens.store': {
+    methods: ["POST"]
+    pattern: '/api/v1/tracking/pedidos/:numeroDocumento/public-token'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { numeroDocumento: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tokens_controller').default['store']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tokens_controller').default['store']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tokens_controller').default['store']>>>
+    }
+  }
+  'tracking.public_tokens.show': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/tracking/pedidos/:numeroDocumento/public-token'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { numeroDocumento: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tokens_controller').default['show']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tokens_controller').default['show']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tokens_controller').default['show']>>>
+    }
+  }
+  'tracking.public_tokens.destroy': {
+    methods: ["DELETE"]
+    pattern: '/api/v1/tracking/pedidos/:numeroDocumento/public-token'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { numeroDocumento: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tokens_controller').default['destroy']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tokens_controller').default['destroy']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tokens_controller').default['destroy']>>>
+    }
+  }
   'admin.admin_users.index': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/admin/users'
@@ -385,6 +437,19 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/admin_warehouses_controller').default['destroy']>>>
     }
   }
+  'admin.public_tracking.metrics': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/admin/public-metrics'
+    types: {
+      body: {}
+      paramsTuple: []
+      params: {}
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
+    }
+  }
   'fleet.fleet.stats': {
     methods: ["GET","HEAD"]
     pattern: '/api/v1/fleet/stats'
@@ -502,43 +567,43 @@ export interface Registry {
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/fleet_controller').default['createExpense']>>> | { status: 422; response: { errors: SimpleError[] } }
     }
   }
-  'public.public_tracking.latest_location': {
+  'public.public_tracking.track': {
     methods: ["GET","HEAD"]
-    pattern: '/api/v1/public/orders/:numeroDocumento/location'
+    pattern: '/api/v1/public/track/:token'
     types: {
       body: {}
       paramsTuple: [ParamValue]
-      params: { numeroDocumento: ParamValue }
+      params: { token: ParamValue }
       query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['latestLocation']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['latestLocation']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['latestLocation']>>>
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['track']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['track']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['track']>>>
+    }
+  }
+  'public.public_tracking.location': {
+    methods: ["GET","HEAD"]
+    pattern: '/api/v1/public/track/:token/location'
+    types: {
+      body: {}
+      paramsTuple: [ParamValue]
+      params: { token: ParamValue }
+      query: {}
+      response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['location']>>>
+      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['location']>>>
+      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['location']>>>
     }
   }
   'public.public_tracking.timeline': {
     methods: ["GET","HEAD"]
-    pattern: '/api/v1/public/orders/:numeroDocumento/timeline'
+    pattern: '/api/v1/public/track/:token/timeline'
     types: {
       body: {}
       paramsTuple: [ParamValue]
-      params: { numeroDocumento: ParamValue }
+      params: { token: ParamValue }
       query: {}
       response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['timeline']>>>
       errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['timeline']>>>
       rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['timeline']>>>
-    }
-  }
-  'public.public_tracking.metrics': {
-    methods: ["GET","HEAD"]
-    pattern: '/api/v1/public/metrics'
-    types: {
-      body: {}
-      paramsTuple: []
-      params: {}
-      query: {}
-      response: ExtractResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
-      errorResponse: ExtractErrorResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
-      rawResponse: ExtractRawResponse<Awaited<ReturnType<import('#controllers/public_tracking_controller').default['metrics']>>>
     }
   }
   'internal.internal_corporate_orders.from_corporate': {

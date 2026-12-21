@@ -36,6 +36,14 @@ export interface ApiDefinition {
       previewDestination: typeof routes['tracking.tracking_orders.preview_destination']
       liveLocation: typeof routes['tracking.tracking_orders.live_location']
     }
+    publicTracking: {
+      timelineByDocument: typeof routes['tracking.public_tracking.timeline_by_document']
+    }
+    publicTokens: {
+      store: typeof routes['tracking.public_tokens.store']
+      show: typeof routes['tracking.public_tokens.show']
+      destroy: typeof routes['tracking.public_tokens.destroy']
+    }
   }
   admin: {
     adminUsers: {
@@ -54,6 +62,9 @@ export interface ApiDefinition {
       update: typeof routes['admin.admin_warehouses.update']
       destroy: typeof routes['admin.admin_warehouses.destroy']
     }
+    publicTracking: {
+      metrics: typeof routes['admin.public_tracking.metrics']
+    }
   }
   fleet: {
     fleet: {
@@ -70,9 +81,9 @@ export interface ApiDefinition {
   }
   public: {
     publicTracking: {
-      latestLocation: typeof routes['public.public_tracking.latest_location']
+      track: typeof routes['public.public_tracking.track']
+      location: typeof routes['public.public_tracking.location']
       timeline: typeof routes['public.public_tracking.timeline']
-      metrics: typeof routes['public.public_tracking.metrics']
     }
   }
   internal: {

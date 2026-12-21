@@ -3,6 +3,7 @@ import WarehouseLookupService from '#services/warehouse_lookup_service'
 import type { PedidoCompuesto } from '#services/sadev_service'
 import env from '#start/env'
 import type { HttpContext } from '@adonisjs/core/http'
+import { timingSafeEqual } from 'node:crypto'
 
 function isInvoicePayloadValid(invoice: Partial<PedidoCompuesto> | null | undefined) {
   if (!invoice) return false
@@ -27,8 +28,12 @@ export default class InternalCorporateOrdersController {
       })
     }
 
-    const providedApiKey = request.header('x-bridge-api-key')
-    if (!providedApiKey || providedApiKey !== expectedApiKey) {
+    const providedApiKey = request.header('x-bridge-api-key') ?? ''
+    const expectedBuf = Buffer.from(String(expectedApiKey), 'utf8')
+    const providedBuf = Buffer.from(providedApiKey, 'utf8')
+    const keyMatches =
+      providedBuf.length === expectedBuf.length && timingSafeEqual(providedBuf, expectedBuf)
+    if (!keyMatches) {
       return response.unauthorized({
         message: 'No autorizado',
       })
