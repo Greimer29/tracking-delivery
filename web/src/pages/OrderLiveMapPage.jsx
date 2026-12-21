@@ -32,7 +32,9 @@ const MAP_AUTO_LOCATE = ['1', 'true', 'yes', 'on'].includes(
  * WebSocket de tracking en vivo (mismo host que la web en LAN; puerto = API de realtime).
  * - `VITE_PUBLIC_TRACKING_WS_URL=off` (o `false` / `0`) → no abrir WebSocket.
  * - Si en `.env` pones la URL completa, se usa tal cual.
- * - Si no defines la variable: `ws://<hostname de la página>:3334/ws/public-tracking` (acceso por IP en red local).
+ * - Si no defines la variable: mismo origen `ws(s)://<host de la página>/ws/public-tracking`
+ *   (Vite en dev y nginx en Docker proxya /ws/ hacia la API local, que monta
+ *   el WebSocket en su mismo puerto HTTP). En Capacitor define la URL completa.
  */
 function getWsBase() {
   const raw = import.meta.env.VITE_PUBLIC_TRACKING_WS_URL
@@ -43,11 +45,11 @@ function getWsBase() {
     if (low === 'off' || low === 'false' || low === 'no') return null
     return s
   }
-  if (typeof window !== 'undefined' && window.location?.hostname) {
-    const { hostname, protocol } = window.location
-    return `${protocol === 'https:' ? 'wss' : 'ws'}://${hostname}:3334/ws/public-tracking`
+  if (typeof window !== 'undefined' && window.location?.host) {
+    const { host, protocol } = window.location
+    return `${protocol === 'https:' ? 'wss' : 'ws'}://${host}/ws/public-tracking`
   }
-  return 'ws://127.0.0.1:3334/ws/public-tracking'
+  return 'ws://127.0.0.1:3333/ws/public-tracking'
 }
 
 function shouldUseLiteAnimations() {

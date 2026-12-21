@@ -1,7 +1,7 @@
 FROM node:24-alpine AS deps
 WORKDIR /app
 COPY api/package*.json ./api/
-RUN cd api && npm install
+RUN cd api && npm ci
 
 FROM node:24-alpine AS build
 WORKDIR /app
