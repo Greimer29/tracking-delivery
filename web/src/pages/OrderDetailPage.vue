@@ -1,168 +1,276 @@
 <template>
-  <q-page class="fleet-shell">
-    <div class="fleet-shell-inner fleet-shell-inner--wide">
-    <button type="button" class="fleet-btn-refresh q-mb-md" @click="$router.push({ name: 'orders' })">
-      <q-icon name="arrow_back" /> Pedidos
-    </button>
-    <StateView :loading="loading" :error="error" :empty="!order && !loading" empty-text="Pedido no encontrado" @retry="load">
-      <template v-if="order">
-        <div class="fleet-page-head">
-          <div>
-            <h1 class="fleet-page-title">{{ order.numeroDocumento }}<span class="fleet-page-title-dot">.</span></h1>
-            <p class="fleet-page-sub">{{ order.customerName || 'Sin cliente' }} · {{ order.destinationAddress || 'Sin dirección' }}</p>
-          </div>
-          <div class="fleet-head-actions">
-            <OrderStatusBadge :status="order.status" />
-            <span class="owc__pill" :class="order.source === 'manual' ? 'owc__pill--sync' : ''">
-              {{ order.source === 'manual' ? 'Manual (standalone)' : 'ERP' }}
-            </span>
-            <span v-if="order.adminReaction" class="owc__pill owc__pill--reaction">{{ reactionEmoji(order.adminReaction) }}</span>
+  <q-page class="olm-page">
+    <div class="olm-shell">
+      <div
+        class="olm-stage"
+        :class="{
+          'has-bottom': !!order,
+          'is-bottom-collapsed': !bottomOpen,
+          'is-left-collapsed': !leftOpen,
+        }"
+      >
+        <LiveRouteMap
+          v-if="order"
+          fullscreen
+          :driver="liveLocation"
+          :destination="destinationCoord"
+          :route="routeResult"
+          :trail="trail"
+          :fit-padding="fitPadding"
+        />
+
+        <div v-if="!order" class="olm-state">
+          <div class="column items-center q-gutter-md" style="width: min(560px, 90vw)">
+            <StateView
+              :loading="loading"
+              :error="error"
+              :empty="!order && !loading"
+              empty-text="Pedido no encontrado"
+              @retry="load"
+            />
+            <button v-if="!loading" type="button" class="olm-back-btn" @click="$router.push({ name: 'orders' })">
+              <q-icon name="arrow_back" /> Pedidos
+            </button>
           </div>
         </div>
 
-        <div class="row q-col-gutter-md">
-          <div class="col-12 col-md-7">
-            <section class="fleet-glass-panel">
-              <q-card-section>
-                <h2 class="fleet-section-title">Cliente y destino<span class="fleet-page-title-dot">.</span></h2>
-                <div><q-icon name="person" /> {{ order.customerName || 'Sin cliente' }}</div>
-                <div><q-icon name="place" /> {{ order.destinationAddress || 'Sin dirección' }}</div>
-                <div v-if="order.destinationNote" class="lobo-muted">{{ order.destinationNote }}</div>
-                <div class="lobo-muted text-caption q-mt-sm">
-                  Facturado: {{ fmtDate(order.invoicedAt) }}
-                  <template v-if="order.montoTotal != null"> · Monto: {{ fmtNum(order.montoTotal, 2) }}</template>
-                  <template v-if="order.transportStartedAt"> · Salida: {{ fmtDate(order.transportStartedAt) }}</template>
-                </div>
-                <div v-if="order.vehicle" class="q-mt-sm">
-                  <q-icon name="directions_car" /> {{ order.vehicle.code }} · {{ order.vehicle.name }}
-                  <template v-if="order.claimedBy"> — {{ order.claimedBy.fullName || order.claimedBy.email }}</template>
-                </div>
-              </q-card-section>
-            </section>
+        <template v-if="order">
+          <div v-if="routeError" class="olm-error" role="status">{{ routeError }}</div>
 
-            <section class="fleet-glass-panel">
-              <q-card-section>
-                <h2 class="fleet-section-title">Mapa en vivo<span class="fleet-page-title-dot">.</span></h2>
-                <LiveRouteMap :driver="liveLocation" :destination="destinationCoord" :route="routeResult" :trail="trail" />
-                <div v-if="routeError" class="lobo-muted text-caption q-mt-sm">{{ routeError }}</div>
-              </q-card-section>
-            </section>
-
-            <section class="fleet-glass-panel">
-              <q-card-section>
-                <h2 class="fleet-section-title">Productos / materiales<span class="fleet-page-title-dot">.</span></h2>
-                <q-list separator>
-                  <q-item v-for="(item, i) in order.items" :key="item.id ?? i">
-                    <q-item-section>
-                      <q-item-label>{{ item.descripcionItem }}</q-item-label>
-                      <q-item-label caption>
-                        {{ fmtNum(item.cantidad, 2) }} {{ item.codigoUnidadVenta || '' }}
-                        <template v-if="item.materialCategory"> · {{ item.materialCategory }}</template>
-                        <template v-if="item.codigoItem"> · {{ item.codigoItem }}</template>
-                      </q-item-label>
-                    </q-item-section>
-                    <q-item-section side v-if="item.precio">{{ fmtNum(item.precio, 2) }}</q-item-section>
-                  </q-item>
-                  <q-item v-if="!order.items?.length"><q-item-section class="lobo-muted">Sin ítems</q-item-section></q-item>
-                </q-list>
-              </q-card-section>
-            </section>
+          <!-- Móvil: píldora superior compacta -->
+          <div class="olm-mobile-top">
+            <button
+              type="button"
+              class="olm-map-icon-btn"
+              aria-label="Volver a Pedidos"
+              @click="$router.push({ name: 'orders' })"
+            >
+              <q-icon name="arrow_back" size="20px" />
+            </button>
+            <div class="olm-mobile-top__main">
+              <span class="olm-mobile-top__doc"><span class="olm-order-title__hash">#</span>{{ order.numeroDocumento }}</span>
+              <OrderStatusBadge :status="order.status" />
+            </div>
+            <button
+              type="button"
+              class="olm-map-icon-btn olm-mobile-top__toggle"
+              :aria-expanded="leftOpen"
+              :aria-label="leftOpen ? 'Ocultar detalle del pedido' : 'Ver detalle del pedido'"
+              @click="leftOpen = !leftOpen"
+            >
+              <q-icon :name="leftOpen ? 'expand_less' : 'info'" size="20px" />
+            </button>
           </div>
 
-          <div class="col-12 col-md-5">
-            <section class="fleet-glass-panel">
-              <q-card-section class="q-gutter-sm">
-                <h2 class="fleet-section-title">Acciones<span class="fleet-page-title-dot">.</span></h2>
-                <button v-if="auth.isDriver && order.status === 0" type="button" class="owc__btn owc__btn--take full-width"
-                  :disabled="busy === 'claim'" @click="claim">
-                  <q-icon name="pan_tool" /> {{ busy === 'claim' ? 'Reclamando…' : 'Tomar pedido' }}
-                </button>
-                <button v-if="order.status === 1 && (auth.isDriver || auth.isManager)" type="button"
-                  class="owc__btn owc__btn--done full-width" :disabled="busy === 'complete'" @click="complete">
-                  <q-icon name="check_circle" /> Marcar entregado
-                </button>
-                <button v-if="auth.isManager && order.status === 0" type="button"
-                  class="owc__btn owc__btn--done full-width" :disabled="busy === 'complete'" @click="complete">
-                  <q-icon name="check_circle" /> Marcar entregado (gerencia)
-                </button>
-                <template v-if="order.status === 1 && (auth.isDriver || auth.isAdmin)">
-                  <button type="button" class="owc__btn full-width"
-                    :class="gps.active ? 'owc__btn--route-missing' : 'owc__btn--map'"
-                    :disabled="busy === 'location'" @click="toggleGps">
-                    <q-icon :name="gps.active ? 'location_off' : 'my_location'" />
-                    {{ gps.active ? 'Detener GPS en segundo plano' : 'Compartir ubicación (GPS)' }}
-                  </button>
-                  <div v-if="gps.active" class="lobo-muted text-caption">
-                    GPS {{ gps.native ? 'en segundo plano activo' : 'web activo (mantén la pestaña abierta)' }}
-                    <template v-if="gps.lastSentAt"> · último envío {{ fmtDate(gps.lastSentAt) }}</template>
-                  </div>
-                  <div v-if="gps.error" class="lobo-banner lobo-banner--error">{{ gps.error }}</div>
-                </template>
-                <div v-if="order.status === 2" class="lobo-banner lobo-banner--success"><q-icon name="check_circle" /> Entrega completada</div>
-              </q-card-section>
-            </section>
+          <!-- Escritorio: reabrir panel izquierdo -->
+          <button
+            v-if="!leftOpen"
+            type="button"
+            class="olm-map-icon-btn olm-left-reopen"
+            aria-label="Mostrar panel del pedido"
+            title="Mostrar panel del pedido"
+            @click="leftOpen = true"
+          >
+            <q-icon name="chevron_right" size="22px" />
+          </button>
 
-            <section v-if="auth.isManager" class="fleet-glass-panel">
-              <q-card-section class="q-gutter-sm">
-                <div class="text-subtitle1 lobo-title">Enlace público de seguimiento</div>
-                <div class="lobo-muted text-caption">
-                  Genera un enlace seguro para el cliente. Generar uno nuevo revoca el anterior.
+          <!-- Panel izquierdo glass -->
+          <aside v-if="leftOpen" class="olm-left-panel" aria-label="Detalle del pedido">
+            <div class="olm-left-scroll">
+              <div class="olm-panel-head">
+                <button type="button" class="olm-back-btn" @click="$router.push({ name: 'orders' })">
+                  <q-icon name="arrow_back" size="18px" /> Pedidos
+                </button>
+                <q-space />
+                <button
+                  type="button"
+                  class="olm-icon-btn olm-desktop-collapse"
+                  aria-label="Ocultar panel"
+                  title="Ocultar panel"
+                  @click="leftOpen = false"
+                >
+                  <q-icon name="chevron_left" size="20px" />
+                </button>
+                <button
+                  type="button"
+                  class="olm-icon-btn olm-mobile-only"
+                  aria-label="Cerrar detalle"
+                  @click="leftOpen = false"
+                >
+                  <q-icon name="close" size="20px" />
+                </button>
+              </div>
+
+              <div>
+                <div class="olm-order-title-row">
+                  <h1 class="olm-order-title"><span class="olm-order-title__hash">#</span>{{ order.numeroDocumento }}</h1>
+                  <OrderStatusBadge :status="order.status" />
+                  <span class="owc__pill" :class="order.source === 'manual' ? 'owc__pill--sync' : ''">
+                    {{ order.source === 'manual' ? 'Manual' : 'ERP' }}
+                  </span>
+                  <span v-if="order.adminReaction" class="owc__pill owc__pill--reaction">{{ reactionEmoji(order.adminReaction) }}</span>
                 </div>
-                <div v-if="publicLink" class="row items-center q-gutter-sm">
-                  <q-input :model-value="publicLink" readonly outlined dense class="col" />
-                  <button type="button" class="owc__btn owc__btn--take" @click="copyLink">
-                    <q-icon name="content_copy" /> Copiar
+                <div v-if="order.montoTotal != null" class="olm-amount q-mt-xs">
+                  {{ fmtMoney(order.montoTotal) }}<small>Total</small>
+                </div>
+              </div>
+
+              <div class="olm-info-list">
+                <div class="olm-info-row"><q-icon name="person" size="18px" /> <span>{{ order.customerName || 'Sin cliente' }}</span></div>
+                <div class="olm-info-row"><q-icon name="place" size="18px" /> <span>{{ order.destinationAddress || 'Sin dirección' }}</span></div>
+                <div v-if="order.destinationNote" class="olm-info-row olm-info-row--muted">
+                  <q-icon name="sticky_note_2" size="18px" /> <span>{{ order.destinationNote }}</span>
+                </div>
+                <div v-if="order.vehicle" class="olm-info-row">
+                  <q-icon name="directions_car" size="18px" />
+                  <span>
+                    {{ order.vehicle.code }} · {{ order.vehicle.name }}
+                    <template v-if="order.claimedBy"> — {{ order.claimedBy.fullName || order.claimedBy.email }}</template>
+                  </span>
+                </div>
+                <div v-else-if="order.claimedBy" class="olm-info-row">
+                  <q-icon name="sports_motorsports" size="18px" />
+                  <span>{{ order.claimedBy.fullName || order.claimedBy.email }}</span>
+                </div>
+              </div>
+
+              <div class="olm-metrics" aria-label="Métricas del traslado">
+                <div class="olm-metric">
+                  <span class="olm-metric__k">Distancia</span>
+                  <span class="olm-metric__v">{{ routeResult ? fmtDistance(routeResult.distanceMeters) : '—' }}</span>
+                </div>
+                <div class="olm-metric">
+                  <span class="olm-metric__k">ETA</span>
+                  <span class="olm-metric__v">{{ routeResult ? fmtEta(routeResult.durationSeconds) : '—' }}</span>
+                </div>
+                <div class="olm-metric">
+                  <span class="olm-metric__k">Unidad</span>
+                  <span class="olm-metric__v">{{ order.vehicle?.code ?? order.vehicleId ?? '—' }}</span>
+                </div>
+              </div>
+              <div class="olm-hint">
+                Facturado: {{ fmtDate(order.invoicedAt) }}
+                <template v-if="order.transportStartedAt"> · Salida: {{ fmtDate(order.transportStartedAt) }}</template>
+                <template v-if="order.shiftId"> · Turno #{{ order.shiftId }}</template>
+              </div>
+
+              <div class="olm-section">
+                <h2 class="olm-section-title">Acciones</h2>
+                <div class="olm-actions">
+                  <button v-if="auth.isDriver && order.status === 0" type="button" class="owc__btn owc__btn--take"
+                    :disabled="busy === 'claim'" @click="claim">
+                    <q-icon name="pan_tool" /> {{ busy === 'claim' ? 'Reclamando…' : 'Tomar pedido' }}
+                  </button>
+                  <button v-if="order.status === 1 && (auth.isDriver || auth.isManager)" type="button"
+                    class="owc__btn owc__btn--done" :disabled="busy === 'complete'" @click="complete">
+                    <q-icon name="check_circle" /> Marcar entregado
+                  </button>
+                  <button v-if="auth.isManager && order.status === 0" type="button"
+                    class="owc__btn owc__btn--done" :disabled="busy === 'complete'" @click="complete">
+                    <q-icon name="check_circle" /> Marcar entregado (gerencia)
+                  </button>
+                  <template v-if="order.status === 1 && (auth.isDriver || auth.isAdmin)">
+                    <button type="button" class="owc__btn"
+                      :class="gps.active ? 'owc__btn--route-missing' : 'owc__btn--map'"
+                      :disabled="busy === 'location'" @click="toggleGps">
+                      <q-icon :name="gps.active ? 'location_off' : 'my_location'" />
+                      {{ gps.active ? 'Detener GPS en segundo plano' : 'Compartir ubicación (GPS)' }}
+                    </button>
+                    <div v-if="gps.active" class="olm-hint">
+                      GPS {{ gps.native ? 'en segundo plano activo' : 'web activo (mantén la pestaña abierta)' }}
+                      <template v-if="gps.lastSentAt"> · último envío {{ fmtDate(gps.lastSentAt) }}</template>
+                    </div>
+                    <div v-if="gps.error" class="lobo-banner lobo-banner--error">{{ gps.error }}</div>
+                  </template>
+                  <div v-if="order.status === 2" class="lobo-banner lobo-banner--success"><q-icon name="check_circle" /> Entrega completada</div>
+                </div>
+              </div>
+
+              <div v-if="auth.isManager" class="olm-section">
+                <h2 class="olm-section-title">Enlace público de seguimiento</h2>
+                <div v-if="publicLink" class="olm-link-row">
+                  <q-input :model-value="publicLink" readonly outlined dense />
+                  <button type="button" class="owc__btn owc__btn--take" aria-label="Copiar enlace" @click="copyLink">
+                    <q-icon name="content_copy" />
                   </button>
                 </div>
-                <div v-else-if="linkActive" class="lobo-muted text-caption">
+                <div v-else-if="linkActive" class="olm-hint">
                   Hay un enlace activo (vence {{ fmtDate(linkExpiresAt) }}), pero por seguridad no se puede
                   volver a mostrar: genera uno nuevo si lo necesitas.
                 </div>
-                <div class="row q-gutter-sm">
+                <div class="olm-link-actions">
                   <button type="button" class="owc__btn owc__btn--map" :disabled="busy === 'link'" @click="generateLink">
-                    <q-icon name="link" /> {{ publicLink || linkActive ? 'Generar nuevo enlace' : 'Generar enlace' }}
+                    <q-icon name="link" /> {{ publicLink || linkActive ? 'Generar nuevo' : 'Generar enlace' }}
                   </button>
                   <button v-if="linkActive || publicLink" type="button" class="owc__btn owc__btn--route-missing"
                     :disabled="busy === 'revoke'" @click="revokeLink">
                     <q-icon name="link_off" /> Revocar
                   </button>
                 </div>
-              </q-card-section>
-            </section>
-
-            <section v-if="auth.isAdmin" class="fleet-glass-panel">
-              <q-card-section>
-                <h2 class="fleet-section-title">Reacción del gerente<span class="fleet-page-title-dot">.</span></h2>
-                <div class="orb" style="border-radius: 14px; border: 1px solid rgba(148,163,184,0.12)">
-                  <div class="orb__row">
-                    <button
-                      v-for="r in reactions"
-                      :key="r.value"
-                      type="button"
-                      class="orb__trigger"
-                      :class="{ 'orb__trigger--active': order.adminReaction === r.value }"
-                      :aria-label="r.label"
-                      :aria-pressed="order.adminReaction === r.value"
-                      @click="react(r.value)"
-                    >
-                      {{ r.emoji }}
-                      <q-tooltip>{{ r.label }}</q-tooltip>
-                    </button>
-                    <button v-if="order.adminReaction" type="button" class="owc__btn" @click="react(null)">Quitar</button>
-                  </div>
-                </div>
-                <div class="lobo-muted text-caption">Las reacciones negativas penalizan el score en reportes.</div>
-              </q-card-section>
-            </section>
-
-            <section v-if="auth.isManager" class="tom-dialog">
-              <div class="tom-head">
-                <div>
-                  <h2 class="tom-title">Observaciones de transporte</h2>
-                  <p class="lobo-muted text-caption" style="margin: 0.25rem 0 0">Notas internas de gerencia sobre este pedido.</p>
-                </div>
               </div>
-              <div class="q-pa-md">
+            </div>
+          </aside>
+
+          <!-- Panel inferior glass: productos, reacción y observaciones -->
+          <section class="olm-bottom-panel" :class="{ 'is-collapsed': !bottomOpen }" aria-label="Productos y notas">
+            <button
+              type="button"
+              class="olm-bottom-panel__head"
+              :aria-expanded="bottomOpen"
+              @click="bottomOpen = !bottomOpen"
+            >
+              <span class="olm-bottom-panel__title">Productos / materiales</span>
+              <span class="olm-bottom-panel__count">{{ order.items?.length ?? 0 }}</span>
+              <span v-if="auth.isManager && observations.length" class="olm-bottom-panel__count">
+                {{ observations.length }} obs.
+              </span>
+              <span class="olm-bottom-panel__hint">
+                {{ bottomOpen ? 'Ocultar' : 'Ver detalle' }}
+                <q-icon :name="bottomOpen ? 'expand_more' : 'expand_less'" size="18px" />
+              </span>
+            </button>
+            <div v-show="bottomOpen" class="olm-bottom-panel__body" :class="{ 'olm-bottom-panel__body--single': !auth.isManager }">
+              <div class="olm-bottom-col">
+                <ul class="olm-items">
+                  <li v-for="(item, i) in order.items" :key="item.id ?? i" class="olm-item">
+                    <div>
+                      <div class="olm-item__name">{{ item.descripcionItem }}</div>
+                      <div class="olm-item__meta">
+                        {{ fmtNum(item.cantidad, 2) }} {{ item.codigoUnidadVenta || '' }}
+                        <template v-if="item.materialCategory"> · {{ item.materialCategory }}</template>
+                        <template v-if="item.codigoItem"> · {{ item.codigoItem }}</template>
+                      </div>
+                    </div>
+                    <div v-if="item.precio" class="olm-item__price">{{ fmtMoney(item.precio) }}</div>
+                  </li>
+                  <li v-if="!order.items?.length" class="olm-item"><span class="lobo-muted">Sin ítems</span></li>
+                </ul>
+              </div>
+
+              <div v-if="auth.isManager" class="olm-bottom-col">
+                <template v-if="auth.isAdmin">
+                  <h2 class="olm-section-title">Reacción del gerente</h2>
+                  <div class="orb" style="border-radius: 14px; border: 1px solid rgba(148,163,184,0.12)">
+                    <div class="orb__row">
+                      <button
+                        v-for="r in reactions"
+                        :key="r.value"
+                        type="button"
+                        class="orb__trigger"
+                        :class="{ 'orb__trigger--active': order.adminReaction === r.value }"
+                        :aria-label="r.label"
+                        :aria-pressed="order.adminReaction === r.value"
+                        @click="react(r.value)"
+                      >
+                        {{ r.emoji }}
+                        <q-tooltip>{{ r.label }}</q-tooltip>
+                      </button>
+                      <button v-if="order.adminReaction" type="button" class="owc__btn" @click="react(null)">Quitar</button>
+                    </div>
+                  </div>
+                </template>
+
+                <h2 class="olm-section-title">Observaciones de transporte</h2>
                 <div v-if="observations.length" class="column q-gutter-sm">
                   <div v-for="obs in observations" :key="obs.id" class="tom-item">
                     <div class="col">
@@ -173,19 +281,18 @@
                       @click="deleteObservation(obs.id)" />
                   </div>
                 </div>
-                <div v-else class="lobo-muted">Sin observaciones</div>
-                <div class="row q-gutter-sm q-mt-md">
+                <div v-else class="olm-hint">Sin observaciones</div>
+                <div class="row q-gutter-sm">
                   <q-input v-model="newObservation" label="Nueva observación" outlined dense class="col" @keyup.enter="addObservation" />
                   <button type="button" class="owc__btn owc__btn--take" :disabled="busy === 'obs'" @click="addObservation">
                     <q-icon name="send" /> Agregar
                   </button>
                 </div>
               </div>
-            </section>
-          </div>
-        </div>
-      </template>
-    </StateView>
+            </div>
+          </section>
+        </template>
+      </div>
     </div>
   </q-page>
 </template>
@@ -224,6 +331,37 @@ let socket: WebSocket | null = null
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let lastRouteFetchMs = 0
 let unsubscribeGps: (() => void) | null = null
+
+// Paneles flotantes (diseño original OrderLiveMapPage): colapsables.
+const isMobile = computed(() => $q.screen.width < 768)
+const leftOpen = ref($q.screen.width >= 768)
+const bottomOpen = ref($q.screen.width >= 768)
+
+const fitPadding = computed(() => {
+  if (isMobile.value) {
+    return { top: 84, bottom: bottomOpen.value ? 300 : 130, left: 36, right: 36 }
+  }
+  return {
+    top: 64,
+    bottom: bottomOpen.value ? 320 : 120,
+    left: leftOpen.value ? 400 : 64,
+    right: 72,
+  }
+})
+
+function fmtMoney(value: number | string | null | undefined): string {
+  const n = Number(value ?? 0)
+  return `$${(Number.isFinite(n) ? n : 0).toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+function fmtDistance(meters: number): string {
+  return meters >= 1000
+    ? `${(meters / 1000).toLocaleString('es-VE', { maximumFractionDigits: 1 })} km`
+    : `${Math.round(meters)} m`
+}
+function fmtEta(seconds: number): string {
+  const min = Math.max(1, Math.round(seconds / 60))
+  return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`
+}
 
 const destinationCoord = computed<Coord | null>(() =>
   order.value?.destinationLat != null && order.value?.destinationLng != null
@@ -468,3 +606,14 @@ onBeforeUnmount(() => {
   unsubscribeGps?.()
 })
 </script>
+
+<style scoped>
+.olm-mobile-only {
+  display: none;
+}
+@media (max-width: 767px) {
+  .olm-mobile-only {
+    display: inline-grid;
+  }
+}
+</style>

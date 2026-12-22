@@ -8,55 +8,92 @@
         </span>
         <span class="lobo-muted q-ml-sm gt-xs">Seguimiento en vivo</span>
         <q-space />
-        <span v-if="live" class="fleet-status fleet-status--ok">● En vivo</span>
+        <span v-if="live" class="olm-live-dot">En vivo</span>
       </q-toolbar>
     </q-header>
     <q-page-container>
-      <q-page class="fleet-shell">
-        <div class="fleet-shell-inner">
-        <StateView :loading="loading" :error="error" @retry="load">
-          <template v-if="track">
-            <section class="fleet-glass-panel">
-              <div class="row items-center q-gutter-sm">
-                <h1 class="fleet-page-title" style="margin: 0">{{ statusTitle }}<span class="fleet-page-title-dot">.</span></h1>
+      <q-page class="olm-page">
+        <div class="olm-shell">
+          <div class="olm-stage olm-stage--public">
+            <LiveRouteMap
+              v-if="track"
+              fullscreen
+              :driver="driverCoord"
+              :destination="destinationCoord"
+              :route="routeResult"
+              :trail="trail"
+              :fit-padding="fitPadding"
+            />
+
+            <div v-if="!track" class="olm-state">
+              <div style="width: min(560px, 90vw)">
+                <StateView :loading="loading" :error="error" @retry="load" />
+              </div>
+            </div>
+
+            <div v-if="routeError && track" class="olm-error" role="status">{{ routeError }}</div>
+
+            <aside v-if="track" class="olm-public-card" aria-label="Estado del pedido">
+              <div class="row items-center q-gutter-sm no-wrap">
+                <h1 class="olm-public-card__title col">{{ statusTitle }}<span class="fleet-page-title-dot">.</span></h1>
                 <span class="fleet-status" :class="statusClass">{{ track.statusLabel }}</span>
               </div>
-              <div class="lobo-muted q-mt-sm">
-                <template v-if="track.vehicle">Unidad {{ track.vehicle.code }} · {{ track.vehicle.name }}<br /></template>
-                <template v-if="track.origin?.name">Origen: {{ track.origin.name }}<br /></template>
-                <template v-if="track.transportStartedAt">Salió: {{ fmtDate(track.transportStartedAt) }}<br /></template>
-                <template v-if="track.location">Última ubicación: {{ fmtDate(track.location.recordedAt) }}</template>
-                <template v-else>Esperando ubicación del repartidor…</template>
+
+              <div class="olm-steps" aria-label="Progreso del pedido">
+                <div v-for="(label, i) in ['Pendiente', 'En camino', 'Entregado']" :key="label" class="olm-step"
+                  :class="{ 'is-done': step > i, 'is-current': step === i }">
+                  <span class="olm-step__bar" />
+                  <span>{{ label }}</span>
+                </div>
               </div>
-              <q-stepper flat :model-value="step" class="q-mt-md" alternative-labels>
-                <q-step :name="0" title="Pendiente" icon="inventory_2" :done="step > 0" />
-                <q-step :name="1" title="En camino" icon="local_shipping" :done="step > 1" />
-                <q-step :name="2" title="Entregado" icon="check_circle" :done="step >= 2" />
-              </q-stepper>
-            </section>
 
-            <section class="fleet-glass-panel">
-              <h2 class="fleet-section-title">Mapa en vivo<span class="fleet-page-title-dot">.</span></h2>
-              <LiveRouteMap :driver="driverCoord" :destination="destinationCoord" :route="routeResult"
-                :trail="trail" height="380px" />
-              <div v-if="routeError" class="lobo-muted text-caption q-mt-sm">{{ routeError }}</div>
-            </section>
+              <div class="olm-metrics">
+                <div class="olm-metric">
+                  <span class="olm-metric__k">Distancia</span>
+                  <span class="olm-metric__v">{{ routeResult ? fmtDistance(routeResult.distanceMeters) : '—' }}</span>
+                </div>
+                <div class="olm-metric">
+                  <span class="olm-metric__k">ETA</span>
+                  <span class="olm-metric__v">{{ routeResult && track.status < 2 ? fmtEta(routeResult.durationSeconds) : '—' }}</span>
+                </div>
+                <div class="olm-metric">
+                  <span class="olm-metric__k">Unidad</span>
+                  <span class="olm-metric__v">{{ track.vehicle?.code ?? '—' }}</span>
+                </div>
+              </div>
 
-            <section class="fleet-glass-panel">
-              <h2 class="fleet-section-title">Recorrido<span class="fleet-page-title-dot">.</span></h2>
-              <q-timeline color="primary" dense>
-                <q-timeline-entry v-if="track.status >= 2" title="Entregado" icon="check_circle" />
-                <q-timeline-entry v-for="(point, i) in points.slice(0, 10)" :key="i" icon="place"
-                  :title="`Ubicación ${fmtNum(point.latitude, 5)}, ${fmtNum(point.longitude, 5)}`"
-                  :subtitle="fmtDate(point.recordedAt)" />
-                <q-timeline-entry v-if="track.transportStartedAt" title="Salió a reparto" icon="local_shipping"
-                  :subtitle="fmtDate(track.transportStartedAt)" />
-                <q-timeline-entry title="Pedido registrado" icon="inventory_2" />
-              </q-timeline>
-              <div class="lobo-muted text-caption">Enlace válido hasta {{ fmtDate(track.expiresAt) }}</div>
-            </section>
-          </template>
-        </StateView>
+              <div class="olm-info-list">
+                <div v-if="track.origin?.name" class="olm-info-row olm-info-row--muted">
+                  <q-icon name="store" size="18px" /> <span>Origen: {{ track.origin.name }}</span>
+                </div>
+                <div v-if="track.transportStartedAt" class="olm-info-row olm-info-row--muted">
+                  <q-icon name="local_shipping" size="18px" /> <span>Salió: {{ fmtDate(track.transportStartedAt) }}</span>
+                </div>
+                <div class="olm-info-row olm-info-row--muted">
+                  <q-icon name="my_location" size="18px" />
+                  <span v-if="track.location">Última ubicación: {{ fmtDate(track.location.recordedAt) }}</span>
+                  <span v-else>Esperando ubicación del repartidor…</span>
+                </div>
+              </div>
+
+              <button type="button" class="olm-public-toggle" :aria-expanded="detailsOpen" @click="detailsOpen = !detailsOpen">
+                <q-icon :name="detailsOpen ? 'expand_less' : 'expand_more'" size="18px" />
+                {{ detailsOpen ? 'Ocultar recorrido' : 'Ver recorrido' }}
+              </button>
+              <div v-if="detailsOpen" class="olm-public-timeline">
+                <q-timeline color="primary" dense>
+                  <q-timeline-entry v-if="track.status >= 2" title="Entregado" icon="check_circle" />
+                  <q-timeline-entry v-for="(point, i) in points.slice(0, 10)" :key="i" icon="place"
+                    :title="`Ubicación ${fmtNum(point.latitude, 5)}, ${fmtNum(point.longitude, 5)}`"
+                    :subtitle="fmtDate(point.recordedAt)" />
+                  <q-timeline-entry v-if="track.transportStartedAt" title="Salió a reparto" icon="local_shipping"
+                    :subtitle="fmtDate(track.transportStartedAt)" />
+                  <q-timeline-entry title="Pedido registrado" icon="inventory_2" />
+                </q-timeline>
+                <div class="olm-hint">Enlace válido hasta {{ fmtDate(track.expiresAt) }}</div>
+              </div>
+            </aside>
+          </div>
         </div>
       </q-page>
     </q-page-container>
@@ -65,6 +102,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useQuasar } from 'quasar'
 import { useRoute } from 'vue-router'
 import { api, apiErrorMessage, apiStatus, fmtDate, fmtNum, trackingWsUrl } from 'src/services/api'
 import StateView from 'components/StateView.vue'
@@ -95,6 +133,22 @@ let pollTimer: ReturnType<typeof setInterval> | null = null
 const routeResult = ref<RouteResult | null>(null)
 const routeError = ref<string | null>(null)
 let lastRouteFetchMs = 0
+const $q = useQuasar()
+const detailsOpen = ref(false)
+const fitPadding = computed(() =>
+  $q.screen.width < 768
+    ? { top: 48, bottom: 260, left: 32, right: 32 }
+    : { top: 56, bottom: 110, left: 420, right: 64 },
+)
+function fmtDistance(meters: number): string {
+  return meters >= 1000
+    ? `${(meters / 1000).toLocaleString('es-VE', { maximumFractionDigits: 1 })} km`
+    : `${Math.round(meters)} m`
+}
+function fmtEta(seconds: number): string {
+  const min = Math.max(1, Math.round(seconds / 60))
+  return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`
+}
 
 const driverCoord = computed<Coord | null>(() =>
   track.value?.location
