@@ -17,6 +17,9 @@ COPY web ./web
 RUN npm run build --workspace=web
 
 FROM nginx:1.27-alpine AS runner
-COPY web/nginx.conf /etc/nginx/conf.d/default.conf
+ENV PORT=80
+ENV API_UPSTREAM=http://api:3333
+ENV NGINX_ENVSUBST_FILTER=^(PORT|API_UPSTREAM)$
+COPY web/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/web/dist/spa /usr/share/nginx/html
 EXPOSE 80
