@@ -398,8 +398,8 @@ export default class FleetController {
   /** Editar vehículo (admin): incluye capacidad/nivel/rendimiento. */
   async updateVehicle({ auth, params, request, response }: HttpContext) {
     const user = auth.getUserOrFail() as User
-    if (!user.isAdmin) {
-      return response.forbidden({ message: 'Solo administradores pueden editar vehículos' })
+    if (!user.isAdmin && !user.canManageTransportFeedback) {
+      return response.forbidden({ message: 'Solo administradores o supervisores pueden editar vehículos' })
     }
     const vehicle = await Vehicle.find(Number(params.id))
     if (!vehicle) return response.notFound({ message: 'Motocarrucha no encontrada' })

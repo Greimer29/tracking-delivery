@@ -1,14 +1,8 @@
 import vine from '@vinejs/vine'
 
-/**
- * Shared rules for email and password.
- */
 const email = () => vine.string().email().maxLength(254)
-const password = () => vine.string().minLength(8).maxLength(32)
+const password = () => vine.string().minLength(8).maxLength(64)
 
-/**
- * Validator to use when performing self-signup
- */
 export const signupValidator = vine.create({
   fullName: vine.string().nullable(),
   email: email().unique({ table: 'users', column: 'email' }),
@@ -17,11 +11,26 @@ export const signupValidator = vine.create({
   avatarUrl: vine.string().maxLength(2_000_000).optional(),
 })
 
-/**
- * Validator to use before validating user credentials
- * during login
- */
 export const loginValidator = vine.create({
   email: email(),
   password: vine.string(),
+})
+
+export const updateProfileValidator = vine.create({
+  fullName: vine.string().trim().minLength(2).maxLength(120).nullable().optional(),
+  email: email().optional(),
+  phone: vine.string().trim().maxLength(40).nullable().optional(),
+  employeeCode: vine.string().trim().maxLength(50).nullable().optional(),
+  position: vine.string().trim().maxLength(100).nullable().optional(),
+  notes: vine.string().trim().maxLength(500).nullable().optional(),
+})
+
+export const changePasswordValidator = vine.create({
+  currentPassword: vine.string().minLength(1).maxLength(128),
+  newPassword: password(),
+  newPasswordConfirmation: password().sameAs('newPassword'),
+})
+
+export const deleteAccountValidator = vine.create({
+  password: vine.string().minLength(1).maxLength(128),
 })

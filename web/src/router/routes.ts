@@ -28,6 +28,17 @@ const routes: RouteRecordRaw[] = [
         meta: { roles: ['admin', 'supervisor'] },
       },
       {
+        path: 'usuarios',
+        name: 'users',
+        component: () => import('pages/UsersPage.vue'),
+        meta: { roles: ['admin'] },
+      },
+      {
+        path: 'perfil',
+        name: 'profile',
+        component: () => import('pages/ProfilePage.vue'),
+      },
+      {
         path: 'configuracion/erp',
         name: 'erp-config',
         component: () => import('pages/ErpConfigPage.vue'),
