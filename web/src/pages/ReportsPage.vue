@@ -5,7 +5,7 @@
       <div class="reports-head">
         <div>
           <h1 class="reports-title">Reportes<span class="fleet-page-title-dot">.</span></h1>
-          <p class="reports-sub">KPIs financieros, desempeño por empleado, flota y turnos.</p>
+          <p class="reports-sub">KPIs financieros, desempeño por empleado, vehículos y turnos.</p>
         </div>
       </div>
 
@@ -88,7 +88,7 @@
 
           <article class="reports-kpi-card reports-kpi-card--amber">
             <div class="reports-kpi-top">
-              <span class="reports-kpi-label">Gastos de flota</span>
+              <span class="reports-kpi-label">Gastos de vehículos</span>
               <span class="reports-kpi-badge reports-kpi-badge--amber">{{ fmtCurrency(summary.avgCostPerDelivery) }}/ent.</span>
             </div>
             <div class="reports-kpi-value text-amber-4">{{ fmtCurrency(summary.totalExpenses) }}</div>
@@ -117,7 +117,7 @@
               {{ fmtCurrency(summary.netEvaluation) }}
             </div>
             <div class="reports-kpi-meta">
-              Evaluación menos gastos de flota
+              Evaluación menos gastos de vehículos
             </div>
           </article>
 

@@ -118,7 +118,7 @@ const roleLabel = computed(
 const navItems = computed(() => {
   const items = [{ name: 'orders', label: 'Pedidos', icon: 'local_shipping' }]
   if (auth.isDriver) items.push({ name: 'shift', label: 'Mi turno', icon: 'schedule' })
-  items.push({ name: 'fleet', label: 'Flota y combustible', icon: 'directions_car' })
+  items.push({ name: 'fleet', label: 'Vehículos', icon: 'directions_car' })
   if (auth.isManager) items.push({ name: 'reports', label: 'Reportes', icon: 'assessment' })
   if (auth.isAdmin) items.push({ name: 'users', label: 'Usuarios', icon: 'manage_accounts' })
   if (auth.isAdmin) items.push({ name: 'erp-config', label: 'Configurar ERP', icon: 'settings' })

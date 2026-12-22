@@ -3,7 +3,7 @@
     <div class="fleet-shell-inner fleet-shell-inner--wide">
       <div class="fleet-page-head">
         <div>
-          <h1 class="fleet-page-title">Flota y combustible<span class="fleet-page-title-dot">.</span></h1>
+          <h1 class="fleet-page-title">Vehículos<span class="fleet-page-title-dot">.</span></h1>
           <p class="fleet-page-sub">
             {{ stats?.totalVehicles ?? 0 }} máquinas · {{ stats?.outOfService ?? 0 }} fuera de servicio
           </p>
