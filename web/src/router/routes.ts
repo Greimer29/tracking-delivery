@@ -20,7 +20,7 @@ const routes: RouteRecordRaw[] = [
         component: () => import('pages/OrderDetailPage.vue'),
       },
       { path: 'turno', name: 'shift', component: () => import('pages/ShiftPage.vue'), meta: { roles: ['driver'] } },
-      { path: 'flota', name: 'fleet', component: () => import('pages/FleetPage.vue') },
+      { path: 'flota', alias: '/vehiculos', name: 'fleet', component: () => import('pages/FleetPage.vue') },
       {
         path: 'reportes',
         name: 'reports',

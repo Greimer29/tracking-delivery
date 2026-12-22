@@ -27,7 +27,7 @@
           <FuelBar v-if="shift.vehicle" class="q-mt-md" :percent="shift.vehicle.fuelPercent"
             :current="shift.vehicle.currentFuelLiters" :capacity="shift.vehicle.tankCapacityLiters" :low="shift.vehicle.lowFuel" />
           <div v-if="shift.vehicle?.lowFuel" class="lobo-banner lobo-banner--error q-mt-md">
-            Combustible bajo: registra una recarga en Flota antes de salir.
+            Combustible bajo: registra una recarga en Vehículos antes de salir.
           </div>
         </section>
 
