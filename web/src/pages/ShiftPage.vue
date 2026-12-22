@@ -53,6 +53,7 @@ import { onMounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import { api, apiErrorMessage, fmtDate } from 'src/services/api'
 import type { Shift, Vehicle } from 'src/types/api'
+import { driverLocationService } from 'src/services/driverLocationService'
 import StateView from 'components/StateView.vue'
 import FuelBar from 'components/FuelBar.vue'
 
@@ -103,6 +104,7 @@ async function endShift() {
   busy.value = true
   try {
     await api.post('/fleet/shifts/end')
+    await driverLocationService.stop()
     $q.notify({ type: 'positive', message: 'Turno cerrado' })
     await load()
   } catch (e) {

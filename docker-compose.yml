@@ -71,6 +71,10 @@ services:
       PUBLIC_TOKEN_DELIVERED_GRACE_HOURS: ${PUBLIC_TOKEN_DELIVERED_GRACE_HOURS:-2}
       PUBLIC_RATE_LIMIT_MAX: ${PUBLIC_RATE_LIMIT_MAX:-60}
       PUBLIC_RATE_LIMIT_WINDOW_MS: ${PUBLIC_RATE_LIMIT_WINDOW_MS:-60000}
+      # Ruteo Fase 5: sin ORS_API_KEY la ruta se degrada (línea directa).
+      ROUTING_PROVIDER: ${ROUTING_PROVIDER:-ors}
+      ORS_API_KEY: ${ORS_API_KEY:-}
+      OSRM_BASE_URL: ${OSRM_BASE_URL:-https://router.project-osrm.org}
       RUN_MIGRATIONS_ON_BOOT: "true"
       RUN_DEMO_SEED_ON_BOOT: ${RUN_DEMO_SEED_ON_BOOT:-false}
     ports:
@@ -89,6 +93,7 @@ services:
       args:
         # Vacío = mismo origen; nginx proxya /api/ y /ws/ hacia la API local.
         VITE_API_URL: ${VITE_API_URL:-}
+        VITE_MAP_STYLE_URL: ${VITE_MAP_STYLE_URL:-}
     restart: unless-stopped
     depends_on:
       api:

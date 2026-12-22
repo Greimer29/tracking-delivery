@@ -29,6 +29,14 @@
               </q-card-section>
             </q-card>
 
+            <q-card class="lobo-card q-mb-md">
+              <q-card-section>
+                <div class="text-subtitle1 lobo-title q-mb-sm">Mapa en vivo</div>
+                <LiveRouteMap :driver="liveLocation" :destination="destinationCoord" :route="routeResult" :trail="trail" />
+                <div v-if="routeError" class="lobo-muted text-caption q-mt-sm">{{ routeError }}</div>
+              </q-card-section>
+            </q-card>
+
             <q-card class="lobo-card">
               <q-card-section>
                 <div class="text-subtitle1 lobo-title q-mb-sm">Productos / materiales</div>
@@ -60,9 +68,17 @@
                   icon="check_circle" label="Marcar entregado" :loading="busy === 'complete'" @click="complete" />
                 <q-btn v-if="auth.isManager && order.status === 0" color="positive" outline class="full-width"
                   icon="check_circle" label="Marcar entregado (gerencia)" :loading="busy === 'complete'" @click="complete" />
-                <q-btn v-if="order.status === 1 && !auth.isManager || order.status === 1 && auth.isAdmin" outline color="secondary"
-                  class="full-width" icon="my_location" label="Compartir mi ubicación" :loading="busy === 'location'"
-                  @click="publishLocation" />
+                <template v-if="order.status === 1 && (auth.isDriver || auth.isAdmin)">
+                  <q-btn outline :color="gps.active ? 'negative' : 'secondary'" class="full-width"
+                    :icon="gps.active ? 'location_off' : 'my_location'"
+                    :label="gps.active ? 'Detener GPS en segundo plano' : 'Compartir ubicación (GPS)'"
+                    :loading="busy === 'location'" @click="toggleGps" />
+                  <div v-if="gps.active" class="lobo-muted text-caption">
+                    GPS {{ gps.native ? 'en segundo plano activo' : 'web activo (mantén la pestaña abierta)' }}
+                    <template v-if="gps.lastSentAt"> · último envío {{ fmtDate(gps.lastSentAt) }}</template>
+                  </div>
+                  <div v-if="gps.error" class="text-negative text-caption">{{ gps.error }}</div>
+                </template>
                 <div v-if="order.status === 2" class="text-positive"><q-icon name="check_circle" /> Entrega completada</div>
               </q-card-section>
             </q-card>
@@ -134,15 +150,16 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useQuasar } from 'quasar'
-import { Geolocation } from '@capacitor/geolocation'
-import { api, apiErrorMessage, apiStatus, copyText, fmtDate, fmtNum } from 'src/services/api'
+import { api, apiErrorMessage, apiStatus, copyText, fmtDate, fmtNum, trackingWsUrl, TOKEN_KEY } from 'src/services/api'
+import { driverLocationService, type DriverLocationState } from 'src/services/driverLocationService'
 import { useAuthStore } from 'stores/auth'
-import type { Order } from 'src/types/api'
+import type { Coord, Order, RouteResult } from 'src/types/api'
 import StateView from 'components/StateView.vue'
 import OrderStatusBadge from 'components/OrderStatusBadge.vue'
+import LiveRouteMap from 'components/LiveRouteMap.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -157,6 +174,21 @@ const linkActive = ref(false)
 const linkExpiresAt = ref<string | null>(null)
 const observations = ref<{ id: number; body: string; createdAt: string; author: { fullName: string | null; email: string } | null }[]>([])
 const newObservation = ref('')
+const liveLocation = ref<Coord | null>(null)
+const routeResult = ref<RouteResult | null>(null)
+const routeError = ref<string | null>(null)
+const trail = ref<Coord[]>([])
+const gps = ref<DriverLocationState>(driverLocationService.state)
+let socket: WebSocket | null = null
+let pollTimer: ReturnType<typeof setInterval> | null = null
+let lastRouteFetchMs = 0
+let unsubscribeGps: (() => void) | null = null
+
+const destinationCoord = computed<Coord | null>(() =>
+  order.value?.destinationLat != null && order.value?.destinationLng != null
+    ? { latitude: order.value.destinationLat, longitude: order.value.destinationLng }
+    : null,
+)
 
 const reactions = [
   { value: 'like', emoji: '👍', label: 'Bien' },
@@ -174,6 +206,7 @@ async function load() {
   try {
     const { data } = await api.get('/tracking/pedidos/stored', { params: { numeroD: doc, perPage: 1 } })
     order.value = (data.data ?? [])[0] ?? null
+    if (order.value) void loadLive()
     if (auth.isManager) {
       const [link, obs] = await Promise.allSettled([
         api.get(`/tracking/pedidos/${encodeURIComponent(doc)}/public-token`),
@@ -197,6 +230,8 @@ async function claim() {
   try {
     await api.post('/tracking/pedidos/claim', { numeroDocumento: doc })
     $q.notify({ type: 'positive', message: 'Pedido reclamado' })
+    // GPS en segundo plano mientras dure el reparto (se detiene al entregar).
+    driverLocationService.start(doc).catch(() => undefined)
     await load()
   } catch (e) {
     const msg = apiErrorMessage(e)
@@ -210,6 +245,7 @@ async function complete() {
   busy.value = 'complete'
   try {
     await api.post('/tracking/pedidos/complete', { numeroDocumento: doc })
+    await driverLocationService.stop()
     $q.notify({ type: 'positive', message: 'Entrega completada' })
     await load()
   } catch (e) {
@@ -219,23 +255,81 @@ async function complete() {
   }
 }
 
-async function publishLocation() {
+async function toggleGps() {
   busy.value = 'location'
   try {
-    const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: true, timeout: 15000 })
-    await api.post(`/tracking/pedidos/${encodeURIComponent(doc)}/location`, {
-      latitude: pos.coords.latitude,
-      longitude: pos.coords.longitude,
-      accuracyMeters: pos.coords.accuracy ?? undefined,
-      speedMps: pos.coords.speed ?? undefined,
-      recordedAt: new Date(pos.timestamp).toISOString(),
-      provider: 'mobile',
-    })
-    $q.notify({ type: 'positive', message: 'Ubicación compartida' })
+    if (driverLocationService.isActiveFor(doc)) {
+      await driverLocationService.stop()
+      $q.notify({ type: 'info', message: 'GPS detenido' })
+    } else {
+      await driverLocationService.start(doc)
+      $q.notify({ type: 'positive', message: 'Compartiendo ubicación en vivo' })
+    }
   } catch (e) {
-    $q.notify({ type: 'negative', message: `No se pudo compartir ubicación: ${apiErrorMessage(e)}` })
+    $q.notify({ type: 'negative', message: `No se pudo iniciar el GPS: ${apiErrorMessage(e)}` })
   } finally {
     busy.value = null
+  }
+}
+
+async function loadRoute(force = false) {
+  // Throttle frontend 15 s; la caché backend protege la cuota ORS.
+  const now = Date.now()
+  if (!force && now - lastRouteFetchMs < 15_000) return
+  lastRouteFetchMs = now
+  try {
+    const { data } = await api.get(`/tracking/pedidos/${encodeURIComponent(doc)}/route`)
+    routeResult.value = data
+    routeError.value = null
+  } catch (e) {
+    routeResult.value = null
+    routeError.value =
+      apiStatus(e) === 422
+        ? 'Aún no hay coordenadas suficientes para la ruta (destino o GPS).'
+        : 'No se pudo calcular la ruta ahora.'
+  }
+}
+
+async function loadLive() {
+  try {
+    const { data } = await api.get(`/tracking/pedidos/${encodeURIComponent(doc)}/live-location`)
+    if (data.location) {
+      liveLocation.value = { latitude: data.location.latitude, longitude: data.location.longitude }
+      trail.value = [liveLocation.value]
+    }
+  } catch {
+    // El mapa sigue con destino/ruta aunque falle la última ubicación.
+  }
+  await loadRoute(true)
+}
+
+function connectWs() {
+  try {
+    socket = new WebSocket(trackingWsUrl())
+  } catch {
+    return
+  }
+  socket.onopen = () => {
+    socket?.send(
+      JSON.stringify({
+        type: 'subscribe',
+        accessToken: localStorage.getItem(TOKEN_KEY),
+        numeroDocumento: doc,
+      }),
+    )
+  }
+  socket.onmessage = (event) => {
+    try {
+      const msg = JSON.parse(String(event.data))
+      const loc = msg.payload?.location ?? msg.location
+      if (msg.type === 'order_update' && loc) {
+        liveLocation.value = { latitude: loc.latitude, longitude: loc.longitude }
+        trail.value = [...trail.value, liveLocation.value].slice(-200)
+        void loadRoute()
+      }
+    } catch {
+      // Mensaje no JSON: ignorar.
+    }
   }
 }
 
@@ -310,5 +404,22 @@ async function deleteObservation(id: number) {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  unsubscribeGps = driverLocationService.subscribe((state) => {
+    gps.value = state
+    if (state.lastPosition && state.numeroDocumento === doc) liveLocation.value = state.lastPosition
+  })
+  void load()
+  connectWs()
+  // Respaldo polling si el WS no entrega (30 s, sin martillar la API).
+  pollTimer = setInterval(() => {
+    if (order.value && order.value.status < 2) void loadLive()
+  }, 30_000)
+})
+
+onBeforeUnmount(() => {
+  socket?.close()
+  if (pollTimer) clearInterval(pollTimer)
+  unsubscribeGps?.()
+})
 </script>

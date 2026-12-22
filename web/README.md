@@ -36,6 +36,8 @@ Ver `web/.env.example`. Resumen:
 - `VITE_PUBLIC_TRACKING_WS_URL`: opcional; por defecto el WebSocket se
   deriva del origen/API (`/ws/public-tracking`).
 - `VITE_PROXY_TARGET`: destino del proxy de Vite en desarrollo.
+- `VITE_MAP_STYLE_URL`: estilo MapLibre; vacío = OpenFreeMap liberty
+  (gratuito, sin API key, datos © OpenStreetMap contributors).
 
 ## Android (Capacitor 8)
 
@@ -48,9 +50,22 @@ npm run open:web:android             # abre Android Studio
 
 APK debug: en Android Studio, Build → Build APK(s), o
 `cd web/android && ./gradlew assembleDebug`. Nunca commitees keystores ni
-`keystore.properties`. El GPS en segundo plano (`@capgo/background-geolocation`)
-y el mapa MapLibre/ORS son Fase 5; hoy la ubicación se comparte con la app
-abierta desde el detalle del pedido.
+`keystore.properties` (la firma release es Fase 6).
+
+### GPS en segundo plano (Fase 5)
+
+Al reclamar un pedido (o con el botón del detalle) arranca
+`driverLocationService`: en Android usa `@capgo/background-geolocation`
+con notificación persistente (foreground service) y sigue publicando con
+la app en segundo plano; en web usa `watchPosition` con la pestaña
+abierta. Se detiene solo al completar la entrega o cerrar turno.
+Permisos ya declarados en `AndroidManifest.xml`: ubicación fina/gruesa,
+`ACCESS_BACKGROUND_LOCATION`, `FOREGROUND_SERVICE(_LOCATION)` y
+notificaciones. En el dispositivo hay que conceder ubicación
+«Permitir siempre» y notificaciones; algunos fabricantes (Xiaomi,
+Samsung…) además exigen quitar la optimización de batería para la app.
+Prueba en dispositivo: APK debug instalada, turno abierto, claim,
+bloquear pantalla y caminar unos metros: el mapa público debe moverse.
 
 ## Pantallas
 
@@ -58,5 +73,6 @@ Login con guards por rol, Pedidos (disponibles/míos, claim con feedback 409,
 detalle, pedido manual standalone, enlace público, reacción del gerente),
 Mi turno (conductor), Flota y combustible (CRUD, recargas, calibración,
 historial), Reportes (admin/supervisor), Configurar ERP (admin) y
-seguimiento público `/track/:token` sin login (tiempo real por WebSocket,
-contenedor de mapa listo para Fase 5).
+seguimiento público `/track/:token` sin login (tiempo real por WebSocket).
+Detalle y tracking público muestran el mapa MapLibre en vivo con la ruta
+óptima por calles, distancia restante y ETA.

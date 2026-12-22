@@ -27,6 +27,7 @@ const InternalCorporateOrdersController = () =>
 const PublicTokensController = () => import('#controllers/public_tokens_controller')
 const AdminErpConfigController = () => import('#controllers/admin_erp_config_controller')
 const AdminReportsController = () => import('#controllers/admin_reports_controller')
+const TrackingRouteController = () => import('#controllers/tracking_route_controller')
 
 router.get('/', () => {
   return { hello: 'world' }
@@ -101,6 +102,7 @@ router
           TrackingOrderLocationController,
           'liveLocation',
         ])
+        router.get('pedidos/:id/route', [TrackingRouteController, 'show'])
         router.get('pedidos/:numeroDocumento/timeline', [
           PublicTrackingController,
           'timelineByDocument',
@@ -191,6 +193,7 @@ router
         router.get('track/:token', [PublicTrackingController, 'track'])
         router.get('track/:token/location', [PublicTrackingController, 'location'])
         router.get('track/:token/timeline', [PublicTrackingController, 'timeline'])
+        router.get('track/:token/route', [PublicTrackingController, 'route'])
       })
       .prefix('public')
       .as('public')
