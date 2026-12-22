@@ -3,11 +3,11 @@
     <div ref="mapEl" class="live-route-map__canvas" :style="{ height }" />
     <div class="row items-center q-gutter-sm q-mt-sm">
       <template v-if="route">
-        <q-badge color="secondary" outline icon="route"
-          :label="`${fmtDistance(route.distanceMeters)} · ETA ${fmtEta(route.durationSeconds)}`" />
-        <q-badge v-if="route.degraded" color="warning" text-color="black"
-          label="Ruta estimada (sin ruteo por calles)" />
-        <q-badge v-else color="positive" outline :label="`Calles · ${route.provider.toUpperCase()}`" />
+        <span class="fleet-status fleet-status--trip">
+          <q-icon name="route" /> {{ fmtDistance(route.distanceMeters) }} · ETA {{ fmtEta(route.durationSeconds) }}
+        </span>
+        <span v-if="route.degraded" class="fleet-status fleet-status--pending">Ruta estimada (sin ruteo por calles)</span>
+        <span v-else class="fleet-status fleet-status--ok">Calles · {{ route.provider.toUpperCase() }}</span>
       </template>
       <span v-else class="lobo-muted text-caption">
         {{ driver || destination ? 'Calculando ruta…' : 'Esperando coordenadas para mostrar el mapa.' }}
@@ -151,7 +151,7 @@ onMounted(() => {
       id: 'trail-line',
       type: 'line',
       source: 'trail',
-      paint: { 'line-color': '#8a8a8a', 'line-width': 3, 'line-dasharray': [1, 1.5] },
+      paint: { 'line-color': 'rgba(203, 213, 225, 0.75)', 'line-width': 3, 'line-dasharray': [1, 1.5] },
     })
     map.addSource('route', { type: 'geojson', data: lineData([]) })
     map.addLayer({
@@ -159,7 +159,7 @@ onMounted(() => {
       type: 'line',
       source: 'route',
       layout: { 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#c9a227', 'line-width': 5, 'line-opacity': 0.9 },
+      paint: { 'line-color': '#2196f3', 'line-width': 5, 'line-opacity': 0.95 },
     })
     loaded = true
     sync()
@@ -177,11 +177,30 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.live-route-map {
+  background: #0b1220;
+  border-radius: 14px;
+  padding: 0.5rem;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
 .live-route-map__canvas {
   width: 100%;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: #0b1220;
+}
+:deep(.maplibregl-ctrl-attrib) {
+  background: rgba(2, 6, 23, 0.72);
+  color: #94a3b8;
+}
+:deep(.maplibregl-ctrl-attrib a) {
+  color: #7dd3fc;
+}
+:deep(.maplibregl-ctrl-group) {
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  backdrop-filter: blur(10px);
 }
 :deep(.lobo-marker) {
   font-size: 26px;

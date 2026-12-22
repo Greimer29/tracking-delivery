@@ -9,7 +9,7 @@ export default defineConfig(() => {
 
     css: ['app.scss'],
 
-    extras: ['roboto-font', 'material-icons'],
+    extras: ['material-icons'],
 
     build: {
       target: {
@@ -41,15 +41,17 @@ export default defineConfig(() => {
 
     framework: {
       config: {
+        dark: true,
         brand: {
-          primary: '#b8860b',
-          secondary: '#1c1c1e',
-          accent: '#d4a017',
-          dark: '#141416',
-          positive: '#21ba45',
-          negative: '#c10015',
-          info: '#31ccec',
-          warning: '#f2c037',
+          primary: '#2196f3',
+          secondary: '#16181f',
+          accent: '#38bdf8',
+          dark: '#14161d',
+          'dark-page': '#14161d',
+          positive: '#22c55e',
+          negative: '#f87171',
+          info: '#38bdf8',
+          warning: '#fbbf24',
         },
       },
       plugins: ['Notify', 'Dialog', 'Loading'],
