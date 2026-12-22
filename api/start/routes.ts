@@ -27,6 +27,7 @@ const InternalCorporateOrdersController = () =>
 const PublicTokensController = () => import('#controllers/public_tokens_controller')
 const AdminErpConfigController = () => import('#controllers/admin_erp_config_controller')
 const AdminReportsController = () => import('#controllers/admin_reports_controller')
+const AdminDashboardController = () => import('#controllers/admin_dashboard_controller')
 const TrackingRouteController = () => import('#controllers/tracking_route_controller')
 
 router.get('/', () => {
@@ -161,6 +162,17 @@ router
       .as('admin')
       .use([middleware.auth(), middleware.role(['admin'])])
 
+    // Centro de Control y Monitor Admin: admin/supervisor.
+    router
+      .group(() => {
+        router.get('dashboard', [AdminDashboardController, 'index'])
+        router.get('orders/assign-options', [TrackingOrdersController, 'assignOptions'])
+        router.patch('orders/:id/assign', [TrackingOrdersController, 'assign'])
+      })
+      .prefix('admin')
+      .as('admin.ops')
+      .use([middleware.auth(), middleware.role(['admin', 'supervisor'])])
+
     // Reportes Fase 3: admin/supervisor.
     router
       .group(() => {
@@ -214,3 +226,4 @@ router
       .as('internal')
   })
   .prefix('/api/v1')
+

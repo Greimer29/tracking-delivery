@@ -12,7 +12,13 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     component: () => import('layouts/MainLayout.vue'),
     children: [
-      { path: '', redirect: { name: 'orders' } },
+      { path: '', name: 'home', redirect: { name: 'orders' } },
+      {
+        path: 'dashboard',
+        name: 'dashboard',
+        component: () => import('pages/DashboardPage.vue'),
+        meta: { roles: ['admin', 'supervisor'] },
+      },
       { path: 'pedidos', name: 'orders', component: () => import('pages/OrdersPage.vue') },
       {
         path: 'pedidos/:numeroDocumento',

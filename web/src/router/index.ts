@@ -14,12 +14,16 @@ export default defineRouter(() => {
 
   router.beforeEach((to) => {
     const auth = useAuthStore()
+    const defaultRoute = auth.isManager ? { name: 'dashboard' } : { name: 'orders' }
     if (to.meta.public) {
-      if (to.name === 'login' && auth.isAuthenticated) return { name: 'orders' }
+      if (to.name === 'login' && auth.isAuthenticated) return defaultRoute
       return true
     }
     if (!auth.isAuthenticated) {
       return { name: 'login', query: { redirect: to.fullPath } }
+    }
+    if (to.path === '/' || to.name === 'home') {
+      return defaultRoute
     }
     const roles = to.meta.roles as Role[] | undefined
     if (roles && auth.role && !roles.includes(auth.role)) {
