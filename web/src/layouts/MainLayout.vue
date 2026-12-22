@@ -1,6 +1,5 @@
 <template>
   <q-layout view="hHh Lpr lFf">
-    <!-- Topbar original: marca Lobo.Go, usuario y menú de perfil -->
     <q-header class="app-topbar">
       <q-toolbar style="min-height: var(--app-topbar-h); padding: 0.4rem 0.65rem">
         <button
@@ -36,12 +35,27 @@
                 <div class="app-topbar-role">{{ roleLabel }} · {{ auth.user?.email }}</div>
               </div>
               <router-link
+                :to="{ name: 'profile' }"
+                class="app-profile-dropdown-item"
+                v-close-popup
+              >
+                <q-icon name="person" /> Mi perfil
+              </router-link>
+              <router-link
                 v-if="auth.isDriver"
                 :to="{ name: 'shift' }"
                 class="app-profile-dropdown-item"
                 v-close-popup
               >
                 <q-icon name="schedule" /> Mi turno
+              </router-link>
+              <router-link
+                v-if="auth.isAdmin"
+                :to="{ name: 'users' }"
+                class="app-profile-dropdown-item"
+                v-close-popup
+              >
+                <q-icon name="manage_accounts" /> Usuarios
               </router-link>
               <router-link
                 v-if="auth.isAdmin"
@@ -60,7 +74,6 @@
       </q-toolbar>
     </q-header>
 
-    <!-- Sidebar original: 252px, drawer con backdrop en < 1024px -->
     <q-drawer v-model="drawer" show-if-above :width="252" :breakpoint="1024" class="app-sidebar">
       <nav class="app-sidebar-inner" aria-label="Principal">
         <router-link
@@ -107,7 +120,9 @@ const navItems = computed(() => {
   if (auth.isDriver) items.push({ name: 'shift', label: 'Mi turno', icon: 'schedule' })
   items.push({ name: 'fleet', label: 'Flota y combustible', icon: 'directions_car' })
   if (auth.isManager) items.push({ name: 'reports', label: 'Reportes', icon: 'assessment' })
+  if (auth.isAdmin) items.push({ name: 'users', label: 'Usuarios', icon: 'manage_accounts' })
   if (auth.isAdmin) items.push({ name: 'erp-config', label: 'Configurar ERP', icon: 'settings' })
+  items.push({ name: 'profile', label: 'Mi perfil', icon: 'person' })
   return items
 })
 
@@ -134,29 +149,23 @@ async function logout() {
   flex-shrink: 0;
   min-width: 44px;
   min-height: 44px;
-  padding: 0.35rem;
+  padding: 0.45rem;
   border: 1px solid rgba(148, 163, 184, 0.35);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
   color: #e2e8f0;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-.app-sidebar-toggle:hover {
-  background: rgba(255, 255, 255, 0.1);
 }
 .app-sidebar-toggle-burger {
   display: flex;
   flex-direction: column;
-  justify-content: center;
   gap: 5px;
   width: 20px;
 }
 .app-sidebar-toggle-burger span {
   display: block;
   height: 2px;
-  border-radius: 1px;
+  border-radius: 99px;
   background: currentColor;
   transition: transform 0.2s ease, opacity 0.2s ease;
 }

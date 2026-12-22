@@ -350,7 +350,7 @@ export class TrackingWarehouseSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['approvalStatus', 'approvedAt', 'approvedBy', 'avatarUrl', 'createdAt', 'email', 'fullName', 'id', 'password', 'role', 'updatedAt'] as const
+  static $columns = ['approvalStatus', 'approvedAt', 'approvedBy', 'avatarUrl', 'createdAt', 'email', 'employeeCode', 'fullName', 'id', 'notes', 'password', 'phone', 'position', 'role', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column()
   declare approvalStatus: string
@@ -370,6 +370,14 @@ export class UserSchema extends BaseModel {
   declare id: number
   @column({ serializeAs: null })
   declare password: string
+  @column()
+  declare employeeCode: string | null
+  @column()
+  declare notes: string | null
+  @column()
+  declare phone: string | null
+  @column()
+  declare position: string | null
   @column()
   declare role: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })

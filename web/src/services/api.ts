@@ -1,8 +1,5 @@
 import axios, { AxiosError } from 'axios'
 
-// VITE_API_URL (nuevo) o VITE_API_BASE_URL (compat): origen de la API sin
-// sufijo /api/v1, o vacío = mismo origen (proxy nginx/Vite). En Android
-// debe apuntar al host alcanzable, p. ej. http://192.168.1.10:3333.
 const rawBase = (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 export const apiBase = rawBase.endsWith('/api/v1') ? rawBase.slice(0, -7) : rawBase
 
@@ -30,7 +27,6 @@ api.interceptors.response.use(
   },
 )
 
-/** Mensaje legible de un error API (message, errores Vine o red). */
 export function apiErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const data = error.response?.data as
@@ -48,7 +44,6 @@ export function apiStatus(error: unknown): number | null {
   return axios.isAxiosError(error) ? (error.response?.status ?? null) : null
 }
 
-/** URL WebSocket de tracking: derivada del origen/API o env explícita. */
 export function trackingWsUrl(): string {
   const explicit = import.meta.env.VITE_PUBLIC_TRACKING_WS_URL
   if (explicit) return explicit
@@ -88,7 +83,27 @@ export function fmtDate(value: string | null | undefined): string {
   const d = new Date(value)
   return Number.isNaN(d.getTime()) ? '—' : d.toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' })
 }
+
 export function fmtNum(value: number | null | undefined, digits = 1): string {
   if (value == null || Number.isNaN(Number(value))) return '—'
   return Number(value).toLocaleString('es-VE', { maximumFractionDigits: digits, minimumFractionDigits: 0 })
+}
+
+export function fmtCurrency(value: number | null | undefined, symbol = '$'): string {
+  if (value == null || Number.isNaN(Number(value))) return '—'
+  const n = Number(value)
+  const sign = n < 0 ? '-' : ''
+  const formatted = Math.abs(n).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+  return `${sign}${symbol}${formatted}`
+}
+
+export function fmtPct(value: number | null | undefined, digits = 1): string {
+  if (value == null || Number.isNaN(Number(value))) return '—'
+  return `${Number(value).toLocaleString('en-US', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+  })}%`
 }

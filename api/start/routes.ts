@@ -40,6 +40,7 @@ router
         router.post('signup', [controllers.NewAccount, 'store'])
         router.post('login', [controllers.AccessToken, 'store'])
         router.post('logout', [controllers.AccessToken, 'destroy']).use(middleware.auth())
+        router.patch('password', [controllers.Profile, 'updatePassword']).use(middleware.auth())
       })
       .prefix('auth')
       .as('auth')
@@ -47,6 +48,9 @@ router
     router
       .group(() => {
         router.get('/profile', [controllers.Profile, 'show'])
+        router.patch('/profile', [controllers.Profile, 'update'])
+        router.patch('/password', [controllers.Profile, 'updatePassword'])
+        router.delete('/', [controllers.Profile, 'destroy'])
       })
       .prefix('account')
       .as('profile')
@@ -130,6 +134,8 @@ router
       .group(() => {
         router.get('users', [AdminUsersController, 'index'])
         router.post('users', [AdminUsersController, 'store'])
+        router.patch('users/:id', [AdminUsersController, 'update'])
+        router.delete('users/:id', [AdminUsersController, 'destroy'])
         router.post('users/:id/approve', [AdminUsersController, 'approve'])
         router.post('users/:id/reject', [AdminUsersController, 'reject'])
         router.get('stats/users', [AdminStatsController, 'users'])
@@ -158,6 +164,7 @@ router
     // Reportes Fase 3: admin/supervisor.
     router
       .group(() => {
+        router.get('summary', [AdminReportsController, 'summary'])
         router.get('employees', [AdminReportsController, 'employees'])
         router.get('vehicles', [AdminReportsController, 'vehicles'])
         router.get('shifts', [AdminReportsController, 'shifts'])
