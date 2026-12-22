@@ -6,7 +6,6 @@
         <template v-if="percent == null">Combustible sin configurar</template>
         <template v-else>{{ percent }}% · {{ fmtNum(current) }}/{{ fmtNum(capacity) }} L</template>
       </span>
-      <span v-if="low" class="fleet-status fleet-status--off">Nivel bajo</span>
     </div>
     <div v-if="percent != null" class="fuel-track q-mt-xs" role="progressbar" :aria-valuenow="percent" aria-valuemin="0" aria-valuemax="100">
       <div class="fuel-fill" :style="{ width: `${Math.min(100, Math.max(0, percent))}%`, background: barGradient }" />
