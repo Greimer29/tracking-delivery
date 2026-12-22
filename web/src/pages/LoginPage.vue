@@ -1,32 +1,70 @@
 <template>
-  <q-layout view="lHh Lpr lFf">
-    <q-page-container>
-      <q-page class="flex flex-center q-pa-md login-bg">
-        <q-card class="lobo-card login-card q-pa-lg">
-          <div class="text-center q-mb-md">
-            <q-avatar square size="72px"><img src="/assets/lobo-wolf.png" alt="LoboGo" /></q-avatar>
-            <div class="text-h5 lobo-title q-mt-sm">LoboGo</div>
-            <div class="lobo-muted">Tracking y gestión de entregas</div>
+  <div class="lobo-auth">
+    <header class="lobo-auth-header">
+      <span class="lobo-auth-brand">Lobo<span class="lobo-auth-title-dot">.</span>Go</span>
+    </header>
+    <main class="lobo-auth-main">
+      <div class="lobo-auth-shell">
+        <!-- Panel visual: lobo (a la derecha en login, como el original) -->
+        <section class="lobo-auth-panel lobo-auth-panel--visual" aria-hidden="true">
+          <div class="lobo-auth-visual">
+            <img src="/assets/lobo-wolf.png" alt="" class="lobo-auth-visual-img" />
+            <div class="lobo-auth-visual-scrim" />
           </div>
-          <q-banner v-if="expired" class="bg-amber-1 text-amber-10 q-mb-md" rounded>
-            Tu sesión expiró. Inicia sesión de nuevo.
-          </q-banner>
-          <q-form @submit.prevent="submit" class="q-gutter-md">
-            <q-input v-model="email" label="Correo" type="email" outlined dense autocomplete="username"
-              :rules="[(v) => !!v || 'Ingresa tu correo']" />
-            <q-input v-model="password" label="Contraseña" :type="show ? 'text' : 'password'" outlined dense
-              autocomplete="current-password" :rules="[(v) => !!v || 'Ingresa tu contraseña']">
-              <template #append>
-                <q-icon :name="show ? 'visibility_off' : 'visibility'" class="cursor-pointer" @click="show = !show" />
-              </template>
-            </q-input>
-            <q-banner v-if="error" class="bg-red-1 text-negative" rounded>{{ error }}</q-banner>
-            <q-btn type="submit" color="primary" label="Iniciar sesión" class="full-width" size="lg" :loading="loading" />
-          </q-form>
-        </q-card>
-      </q-page>
-    </q-page-container>
-  </q-layout>
+        </section>
+        <section class="lobo-auth-panel lobo-auth-panel--form">
+          <div class="lobo-auth-form-anim">
+            <div class="lobo-auth-form">
+              <h1 class="lobo-auth-title">Iniciar sesión<span class="lobo-auth-title-dot">.</span></h1>
+              <p class="lobo-auth-sub">Tracking y gestión de entregas en tiempo real.</p>
+              <div v-if="expired" class="lobo-banner lobo-banner--warn q-mb-md">
+                Tu sesión expiró. Inicia sesión de nuevo.
+              </div>
+              <q-form @submit.prevent="submit" class="q-gutter-md">
+                <q-input
+                  v-model="email"
+                  label="Correo"
+                  type="email"
+                  outlined
+                  autocomplete="username"
+                  :rules="[(v) => !!v || 'Ingresa tu correo']"
+                >
+                  <template #append><q-icon name="mail_outline" color="grey-6" /></template>
+                </q-input>
+                <q-input
+                  v-model="password"
+                  label="Contraseña"
+                  :type="show ? 'text' : 'password'"
+                  outlined
+                  autocomplete="current-password"
+                  :rules="[(v) => !!v || 'Ingresa tu contraseña']"
+                >
+                  <template #append>
+                    <q-icon
+                      :name="show ? 'visibility_off' : 'visibility'"
+                      class="cursor-pointer"
+                      color="grey-6"
+                      @click="show = !show"
+                    />
+                  </template>
+                </q-input>
+                <div v-if="error" class="lobo-banner lobo-banner--error">{{ error }}</div>
+                <q-btn
+                  type="submit"
+                  color="primary"
+                  label="Iniciar sesión"
+                  class="full-width login-submit"
+                  size="lg"
+                  no-caps
+                  :loading="loading"
+                />
+              </q-form>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -61,6 +99,17 @@ async function submit() {
 </script>
 
 <style scoped>
-.login-bg { background: linear-gradient(160deg, #1c1c1e 0%, #2a2416 55%, #b8860b 130%); }
-.login-card { width: 100%; max-width: 400px; }
+.login-submit {
+  min-height: 48px;
+  border-radius: 10px;
+  font-weight: 600;
+  background: #2196f3;
+}
+.login-submit:hover {
+  background: #1e88e5;
+}
+:deep(.q-field--outlined .q-field__control) {
+  background: #222631;
+  min-height: 44px;
+}
 </style>
