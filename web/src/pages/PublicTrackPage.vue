@@ -1,20 +1,25 @@
 <template>
   <q-layout view="lHh Lpr lFf">
-    <q-header class="bg-secondary text-white">
-      <q-toolbar>
-        <q-avatar square size="34px" class="q-mr-sm"><img src="/assets/lobo-wolf.png" alt="LoboGo" /></q-avatar>
-        <q-toolbar-title class="lobo-title">LoboGo · Seguimiento</q-toolbar-title>
-        <q-badge v-if="live" color="positive" label="En vivo" />
+    <q-header class="app-topbar">
+      <q-toolbar style="min-height: var(--app-topbar-h); padding: 0.4rem 0.65rem">
+        <span class="app-topbar-brand">
+          <img src="/favicon.png" alt="" class="app-topbar-logo" />
+          <span class="app-topbar-brand-text">Lobo<span class="app-topbar-company-dot">.</span>Go</span>
+        </span>
+        <span class="lobo-muted q-ml-sm gt-xs">Seguimiento en vivo</span>
+        <q-space />
+        <span v-if="live" class="fleet-status fleet-status--ok">● En vivo</span>
       </q-toolbar>
     </q-header>
     <q-page-container>
-      <q-page padding>
+      <q-page class="fleet-shell">
+        <div class="fleet-shell-inner">
         <StateView :loading="loading" :error="error" @retry="load">
           <template v-if="track">
-            <q-card class="lobo-card q-pa-md q-mb-md">
+            <section class="fleet-glass-panel">
               <div class="row items-center q-gutter-sm">
-                <div class="text-h6 lobo-title">{{ statusTitle }}</div>
-                <q-badge :color="statusColor" :label="track.statusLabel" />
+                <h1 class="fleet-page-title" style="margin: 0">{{ statusTitle }}<span class="fleet-page-title-dot">.</span></h1>
+                <span class="fleet-status" :class="statusClass">{{ track.statusLabel }}</span>
               </div>
               <div class="lobo-muted q-mt-sm">
                 <template v-if="track.vehicle">Unidad {{ track.vehicle.code }} · {{ track.vehicle.name }}<br /></template>
@@ -28,17 +33,17 @@
                 <q-step :name="1" title="En camino" icon="local_shipping" :done="step > 1" />
                 <q-step :name="2" title="Entregado" icon="check_circle" :done="step >= 2" />
               </q-stepper>
-            </q-card>
+            </section>
 
-            <q-card class="lobo-card q-pa-md q-mb-md">
-              <div class="text-subtitle1 lobo-title q-mb-sm">Mapa en vivo</div>
+            <section class="fleet-glass-panel">
+              <h2 class="fleet-section-title">Mapa en vivo<span class="fleet-page-title-dot">.</span></h2>
               <LiveRouteMap :driver="driverCoord" :destination="destinationCoord" :route="routeResult"
                 :trail="trail" height="380px" />
               <div v-if="routeError" class="lobo-muted text-caption q-mt-sm">{{ routeError }}</div>
-            </q-card>
+            </section>
 
-            <q-card class="lobo-card q-pa-md">
-              <div class="text-subtitle1 lobo-title q-mb-sm">Recorrido</div>
+            <section class="fleet-glass-panel">
+              <h2 class="fleet-section-title">Recorrido<span class="fleet-page-title-dot">.</span></h2>
               <q-timeline color="primary" dense>
                 <q-timeline-entry v-if="track.status >= 2" title="Entregado" icon="check_circle" />
                 <q-timeline-entry v-for="(point, i) in points.slice(0, 10)" :key="i" icon="place"
@@ -49,9 +54,10 @@
                 <q-timeline-entry title="Pedido registrado" icon="inventory_2" />
               </q-timeline>
               <div class="lobo-muted text-caption">Enlace válido hasta {{ fmtDate(track.expiresAt) }}</div>
-            </q-card>
+            </section>
           </template>
         </StateView>
+        </div>
       </q-page>
     </q-page-container>
   </q-layout>
@@ -126,7 +132,7 @@ const step = computed(() => track.value?.status ?? 0)
 const statusTitle = computed(
   () => ({ 0: 'Tu pedido está pendiente', 1: 'Tu pedido va en camino', 2: 'Pedido entregado' })[step.value] ?? 'Seguimiento',
 )
-const statusColor = computed(() => ({ 0: 'warning', 1: 'info', 2: 'positive' })[step.value] ?? 'grey')
+const statusClass = computed(() => ({ 0: 'fleet-status--pending', 1: 'fleet-status--trip', 2: 'fleet-status--ok' })[step.value] ?? 'fleet-status--trip')
 
 async function load() {
   loading.value = true

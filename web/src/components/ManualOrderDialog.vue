@@ -1,8 +1,8 @@
 <template>
   <q-dialog v-model="open" persistent>
-    <q-card style="width: 640px; max-width: 94vw">
+    <q-card class="fleet-modal-panel" style="width: 640px; max-width: 94vw">
       <q-card-section class="row items-center">
-        <div class="text-h6 lobo-title">Nuevo pedido manual (standalone)</div>
+        <div class="fleet-modal-title">Nuevo pedido manual<span class="fleet-modal-title-dot">.</span></div>
         <q-space />
         <q-btn flat round dense icon="close" v-close-popup />
       </q-card-section>
@@ -32,7 +32,7 @@
           <q-btn flat icon="add" label="Agregar ítem" color="primary"
             @click="form.items.push({ descripcionItem: '', cantidad: 1, materialCategory: '', precio: 0 })" />
 
-          <q-banner v-if="error" class="bg-red-1 text-negative" rounded>{{ error }}</q-banner>
+          <div v-if="error" class="lobo-banner lobo-banner--error">{{ error }}</div>
           <div class="row justify-end q-gutter-sm">
             <q-btn flat label="Cancelar" v-close-popup />
             <q-btn type="submit" color="primary" label="Crear pedido" :loading="loading" />

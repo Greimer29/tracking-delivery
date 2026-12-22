@@ -1,53 +1,110 @@
 <template>
-  <q-page padding>
-    <div class="row items-center q-mb-md">
-      <div>
-        <div class="text-h5 lobo-title">Flota y combustible</div>
-        <div class="lobo-muted text-caption">{{ stats?.totalVehicles ?? 0 }} máquinas · {{ stats?.outOfService ?? 0 }} fuera de servicio</div>
-      </div>
-      <q-space />
-      <q-btn flat round icon="refresh" :loading="loading" @click="load" aria-label="Actualizar" />
-      <q-btn v-if="auth.isAdmin" color="primary" icon="add" label="Vehículo" class="q-ml-sm" @click="openVehicle(null)" />
-    </div>
-
-    <StateView :loading="loading" :error="error" :empty="!vehicles.length" empty-text="No hay vehículos registrados" @retry="load">
-      <div class="row q-col-gutter-md">
-        <div v-for="v in vehicles" :key="v.id" class="col-12 col-sm-6 col-lg-4">
-          <q-card class="lobo-card">
-            <q-card-section>
-              <div class="row items-center q-gutter-sm">
-                <q-avatar rounded color="secondary" text-color="white" icon="directions_car" />
-                <div>
-                  <div class="lobo-title">{{ v.code }} · {{ v.name }}</div>
-                  <div class="lobo-muted text-caption">
-                    {{ statusLabel(v.operationalStatus) }}
-                    <template v-if="v.odometerKm != null"> · {{ fmtNum(v.odometerKm, 0) }} km</template>
-                    <template v-if="v.avgConsumptionKmPerLiter"> · {{ fmtNum(v.avgConsumptionKmPerLiter) }} km/L</template>
-                  </div>
-                </div>
-              </div>
-              <FuelBar class="q-mt-md" :percent="v.fuelPercent" :current="v.currentFuelLiters"
-                :capacity="v.tankCapacityLiters" :low="v.lowFuel" />
-              <div v-if="v.expenses" class="lobo-muted text-caption q-mt-sm">
-                Gastos: {{ fmtNum(v.expenses.overall, 2) }} (gasolina {{ fmtNum(v.expenses.fuel, 2) }},
-                piezas {{ fmtNum(v.expenses.parts, 2) }}, averías {{ fmtNum(v.expenses.breakdown, 2) }})
-              </div>
-            </q-card-section>
-            <q-card-actions align="right">
-              <q-btn flat dense color="primary" label="Historial" @click="openPanel(v)" />
-              <q-btn v-if="auth.isManager" flat dense color="primary" label="Calibrar" @click="openCalibration(v)" />
-              <q-btn flat dense color="primary" label="Gasto / recarga" @click="openExpense(v)" />
-              <q-btn v-if="auth.isAdmin" flat dense icon="edit" aria-label="Editar" @click="openVehicle(v)" />
-            </q-card-actions>
-          </q-card>
+  <q-page class="fleet-shell">
+    <div class="fleet-shell-inner fleet-shell-inner--wide">
+      <div class="fleet-page-head">
+        <div>
+          <h1 class="fleet-page-title">Flota y combustible<span class="fleet-page-title-dot">.</span></h1>
+          <p class="fleet-page-sub">
+            {{ stats?.totalVehicles ?? 0 }} máquinas · {{ stats?.outOfService ?? 0 }} fuera de servicio
+          </p>
+        </div>
+        <div class="fleet-head-actions">
+          <button type="button" class="fleet-btn-refresh" :disabled="loading" @click="load">
+            <q-icon name="refresh" /> Actualizar
+          </button>
+          <button v-if="auth.isAdmin" type="button" class="fleet-btn-new" @click="openVehicle(null)">
+            <q-icon name="add" /> Vehículo
+          </button>
         </div>
       </div>
-    </StateView>
+
+      <StateView :loading="loading" :error="error" :empty="!vehicles.length" empty-text="No hay vehículos registrados" @retry="load">
+        <!-- Carrusel de unidades original -->
+        <div class="fleet-carousel-rail">
+          <div class="fleet-vehicle-strip" role="listbox" aria-label="Vehículos">
+            <button
+              v-for="(v, i) in vehicles"
+              :key="v.id"
+              type="button"
+              class="fleet-vcard fleet-vcard--btn"
+              :class="[`fleet-vcard--${i % 4}`, { 'fleet-vcard--selected': panelVehicle?.id === v.id }]"
+              role="option"
+              :aria-selected="panelVehicle?.id === v.id"
+              :style="{ animationDelay: `${0.04 + i * 0.06}s` }"
+              @click="panelVehicleId = v.id"
+            >
+              <span
+                class="fleet-vcard-pill"
+                :class="v.operationalStatus === 'en_viaje' ? 'fleet-vcard-pill--trip' : v.operationalStatus === 'out_of_service' ? 'fleet-vcard-pill--off' : 'fleet-vcard-pill--active'"
+              >
+                {{ statusLabel(v.operationalStatus) }}
+              </span>
+              <span class="fleet-vcard-image">
+                <img v-if="v.imageUrl" :src="v.imageUrl" alt="" />
+                <q-icon v-else name="directions_car" size="44px" />
+              </span>
+              <span class="fleet-vcard-body" style="display: block">
+                <span class="fleet-vcard-code" style="display: block">{{ v.code }}</span>
+                <span class="fleet-vcard-name">{{ v.name }}</span>
+                <FuelBar class="q-mt-sm" :percent="v.fuelPercent" :current="v.currentFuelLiters"
+                  :capacity="v.tankCapacityLiters" :low="v.lowFuel" />
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Paneles glass de la unidad seleccionada -->
+        <div v-if="panelVehicle" class="fleet-panel-grid">
+          <section class="fleet-glass-panel">
+            <h2 class="fleet-section-title">
+              {{ panelVehicle.code }} · {{ panelVehicle.name }}<span class="fleet-page-title-dot">.</span>
+            </h2>
+            <p class="lobo-muted text-caption">
+              {{ statusLabel(panelVehicle.operationalStatus) }}
+              <template v-if="panelVehicle.odometerKm != null"> · {{ fmtNum(panelVehicle.odometerKm, 0) }} km</template>
+              <template v-if="panelVehicle.avgConsumptionKmPerLiter"> · {{ fmtNum(panelVehicle.avgConsumptionKmPerLiter) }} km/L</template>
+            </p>
+            <FuelBar class="q-my-md" :percent="panelVehicle.fuelPercent" :current="panelVehicle.currentFuelLiters"
+              :capacity="panelVehicle.tankCapacityLiters" :low="panelVehicle.lowFuel" />
+            <div v-if="panelVehicle.lowFuel" class="lobo-banner lobo-banner--error q-mb-md">
+              Combustible bajo en esta unidad.
+            </div>
+            <div class="row q-gutter-sm">
+              <button type="button" class="owc__btn owc__btn--take" @click="openExpense(panelVehicle)">
+                <q-icon name="local_gas_station" /> Gasto / recarga
+              </button>
+              <button v-if="auth.isManager" type="button" class="owc__btn owc__btn--map" @click="openCalibration(panelVehicle)">
+                <q-icon name="tune" /> Calibrar
+              </button>
+              <button type="button" class="owc__btn" @click="openPanel(panelVehicle)">
+                <q-icon name="history" /> Historial
+              </button>
+              <button v-if="auth.isAdmin" type="button" class="owc__btn" @click="openVehicle(panelVehicle)">
+                <q-icon name="edit" /> Editar
+              </button>
+            </div>
+          </section>
+
+          <section class="fleet-glass-panel">
+            <h2 class="fleet-section-title">Gastos de la unidad<span class="fleet-page-title-dot">.</span></h2>
+            <div v-if="panelVehicle.expenses" class="fleet-kpi-row q-mt-md">
+              <span class="fleet-kpi-chip"><strong>{{ fmtNum(panelVehicle.expenses.overall, 2) }}</strong> total</span>
+              <span class="fleet-kpi-chip"><strong>{{ fmtNum(panelVehicle.expenses.fuel, 2) }}</strong> gasolina</span>
+              <span class="fleet-kpi-chip"><strong>{{ fmtNum(panelVehicle.expenses.parts, 2) }}</strong> piezas</span>
+              <span class="fleet-kpi-chip"><strong>{{ fmtNum(panelVehicle.expenses.breakdown, 2) }}</strong> averías</span>
+            </div>
+            <p v-else class="lobo-muted">Sin gastos registrados para esta unidad.</p>
+            <p class="lobo-muted text-caption">
+              El historial completo de movimientos de combustible y gastos recientes está en «Historial».
+            </p>
+          </section>
+        </div>
+      </StateView>
 
     <!-- Vehículo -->
     <q-dialog v-model="vehicleOpen" persistent>
-      <q-card style="width: 520px; max-width: 94vw">
-        <q-card-section class="text-h6 lobo-title">{{ editing ? 'Editar vehículo' : 'Nuevo vehículo' }}</q-card-section>
+      <q-card class="fleet-modal-panel" style="width: 520px; max-width: 94vw">
+        <q-card-section><div class="fleet-modal-title">{{ editing ? 'Editar vehículo' : 'Nuevo vehículo' }}<span class="fleet-modal-title-dot">.</span></div></q-card-section>
         <q-card-section>
           <q-form @submit.prevent="saveVehicle" class="q-gutter-md">
             <div class="row q-col-gutter-md">
@@ -60,7 +117,7 @@
               <q-input v-model.number="vehicleForm.currentFuelLiters" label="Nivel actual (L)" type="number" min="0" step="any" outlined dense class="col-4" />
               <q-input v-model.number="vehicleForm.avgConsumptionKmPerLiter" label="Rendimiento (km/L)" type="number" min="0" step="any" outlined dense class="col-4" />
             </div>
-            <q-banner v-if="dialogError" class="bg-red-1 text-negative" rounded>{{ dialogError }}</q-banner>
+            <div v-if="dialogError" class="lobo-banner lobo-banner--error">{{ dialogError }}</div>
             <div class="row justify-end q-gutter-sm">
               <q-btn flat label="Cancelar" v-close-popup />
               <q-btn type="submit" color="primary" label="Guardar" :loading="busy" />
@@ -72,8 +129,8 @@
 
     <!-- Gasto / recarga -->
     <q-dialog v-model="expenseOpen" persistent>
-      <q-card style="width: 520px; max-width: 94vw">
-        <q-card-section class="text-h6 lobo-title">Gasto / recarga — {{ selectedVehicle?.code }}</q-card-section>
+      <q-card class="fleet-modal-panel" style="width: 520px; max-width: 94vw">
+        <q-card-section><div class="fleet-modal-title">Gasto / recarga — {{ selectedVehicle?.code }}<span class="fleet-modal-title-dot">.</span></div></q-card-section>
         <q-card-section>
           <q-form @submit.prevent="saveExpense" class="q-gutter-md">
             <q-select v-model="expenseForm.expenseType" label="Tipo" outlined dense :options="expenseOptions" emit-value map-options />
@@ -90,7 +147,7 @@
               <div class="lobo-muted text-caption">Sin litros, precio ni tanque lleno, el nivel no se mueve.</div>
             </template>
             <q-input v-model="expenseForm.notes" label="Notas" outlined dense autogrow />
-            <q-banner v-if="dialogError" class="bg-red-1 text-negative" rounded>{{ dialogError }}</q-banner>
+            <div v-if="dialogError" class="lobo-banner lobo-banner--error">{{ dialogError }}</div>
             <div class="row justify-end q-gutter-sm">
               <q-btn flat label="Cancelar" v-close-popup />
               <q-btn type="submit" color="primary" label="Registrar" :loading="busy" />
@@ -102,13 +159,13 @@
 
     <!-- Calibración -->
     <q-dialog v-model="calibrationOpen" persistent>
-      <q-card style="width: 440px; max-width: 94vw">
-        <q-card-section class="text-h6 lobo-title">Calibrar combustible — {{ selectedVehicle?.code }}</q-card-section>
+      <q-card class="fleet-modal-panel" style="width: 440px; max-width: 94vw">
+        <q-card-section><div class="fleet-modal-title">Calibrar combustible — {{ selectedVehicle?.code }}<span class="fleet-modal-title-dot">.</span></div></q-card-section>
         <q-card-section>
           <q-form @submit.prevent="saveCalibration" class="q-gutter-md">
             <q-input v-model.number="calibrationForm.fuelPercent" label="Nivel real (%)" type="number" min="0" max="100" outlined dense />
             <q-input v-model="calibrationForm.note" label="Nota" outlined dense />
-            <q-banner v-if="dialogError" class="bg-red-1 text-negative" rounded>{{ dialogError }}</q-banner>
+            <div v-if="dialogError" class="lobo-banner lobo-banner--error">{{ dialogError }}</div>
             <div class="row justify-end q-gutter-sm">
               <q-btn flat label="Cancelar" v-close-popup />
               <q-btn type="submit" color="primary" label="Calibrar" :loading="busy" />
@@ -120,14 +177,14 @@
 
     <!-- Panel / historial -->
     <q-dialog v-model="panelOpen">
-      <q-card style="width: 720px; max-width: 96vw">
+      <q-card class="fleet-modal-panel" style="width: 720px; max-width: 96vw">
         <q-card-section class="row items-center">
-          <div class="text-h6 lobo-title">Historial — {{ selectedVehicle?.code }} {{ selectedVehicle?.name }}</div>
+          <div class="fleet-modal-title">Historial — {{ selectedVehicle?.code }} {{ selectedVehicle?.name }}<span class="fleet-modal-title-dot">.</span></div>
           <q-space /><q-btn flat round dense icon="close" v-close-popup />
         </q-card-section>
         <q-card-section>
           <StateView :loading="panelLoading" :error="panelError" @retry="selectedVehicle && openPanel(selectedVehicle)">
-            <div class="text-subtitle2 lobo-title q-mb-sm">Movimientos de combustible</div>
+            <h3 class="fleet-section-title">Movimientos de combustible</h3>
             <q-list separator dense>
               <q-item v-for="log in fuelLogs" :key="log.id">
                 <q-item-section>
@@ -142,7 +199,7 @@
               </q-item>
               <q-item v-if="!fuelLogs.length"><q-item-section class="lobo-muted">Sin movimientos</q-item-section></q-item>
             </q-list>
-            <div class="text-subtitle2 lobo-title q-mt-md q-mb-sm">Gastos recientes</div>
+            <h3 class="fleet-section-title q-mt-md">Gastos recientes</h3>
             <q-list separator dense>
               <q-item v-for="exp in panelExpenses" :key="exp.id">
                 <q-item-section>
@@ -156,6 +213,7 @@
         </q-card-section>
       </q-card>
     </q-dialog>
+    </div>
   </q-page>
 </template>
 
@@ -179,6 +237,10 @@ const error = ref<string | null>(null)
 const dialogError = ref<string | null>(null)
 const stats = ref<{ totalVehicles: number; outOfService: number; vehicles: Vehicle[] } | null>(null)
 const vehicles = computed(() => stats.value?.vehicles ?? [])
+const panelVehicleId = ref<number | null>(null)
+const panelVehicle = computed(
+  () => vehicles.value.find((v) => v.id === panelVehicleId.value) ?? vehicles.value[0] ?? null,
+)
 
 const statusOptions = [
   { label: 'Activo', value: 'active' },

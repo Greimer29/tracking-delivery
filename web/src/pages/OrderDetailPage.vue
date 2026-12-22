@@ -1,19 +1,30 @@
 <template>
-  <q-page padding>
-    <q-btn flat icon="arrow_back" label="Pedidos" :to="{ name: 'orders' }" class="q-mb-sm" />
+  <q-page class="fleet-shell">
+    <div class="fleet-shell-inner fleet-shell-inner--wide">
+    <button type="button" class="fleet-btn-refresh q-mb-md" @click="$router.push({ name: 'orders' })">
+      <q-icon name="arrow_back" /> Pedidos
+    </button>
     <StateView :loading="loading" :error="error" :empty="!order && !loading" empty-text="Pedido no encontrado" @retry="load">
       <template v-if="order">
-        <div class="row items-center q-gutter-sm q-mb-md">
-          <div class="text-h5 lobo-title">{{ order.numeroDocumento }}</div>
-          <OrderStatusBadge :status="order.status" />
-          <q-badge outline color="secondary" :label="order.source === 'manual' ? 'Manual (standalone)' : 'ERP'" />
+        <div class="fleet-page-head">
+          <div>
+            <h1 class="fleet-page-title">{{ order.numeroDocumento }}<span class="fleet-page-title-dot">.</span></h1>
+            <p class="fleet-page-sub">{{ order.customerName || 'Sin cliente' }} · {{ order.destinationAddress || 'Sin dirección' }}</p>
+          </div>
+          <div class="fleet-head-actions">
+            <OrderStatusBadge :status="order.status" />
+            <span class="owc__pill" :class="order.source === 'manual' ? 'owc__pill--sync' : ''">
+              {{ order.source === 'manual' ? 'Manual (standalone)' : 'ERP' }}
+            </span>
+            <span v-if="order.adminReaction" class="owc__pill owc__pill--reaction">{{ reactionEmoji(order.adminReaction) }}</span>
+          </div>
         </div>
 
         <div class="row q-col-gutter-md">
           <div class="col-12 col-md-7">
-            <q-card class="lobo-card q-mb-md">
+            <section class="fleet-glass-panel">
               <q-card-section>
-                <div class="text-subtitle1 lobo-title q-mb-sm">Cliente y destino</div>
+                <h2 class="fleet-section-title">Cliente y destino<span class="fleet-page-title-dot">.</span></h2>
                 <div><q-icon name="person" /> {{ order.customerName || 'Sin cliente' }}</div>
                 <div><q-icon name="place" /> {{ order.destinationAddress || 'Sin dirección' }}</div>
                 <div v-if="order.destinationNote" class="lobo-muted">{{ order.destinationNote }}</div>
@@ -27,19 +38,19 @@
                   <template v-if="order.claimedBy"> — {{ order.claimedBy.fullName || order.claimedBy.email }}</template>
                 </div>
               </q-card-section>
-            </q-card>
+            </section>
 
-            <q-card class="lobo-card q-mb-md">
+            <section class="fleet-glass-panel">
               <q-card-section>
-                <div class="text-subtitle1 lobo-title q-mb-sm">Mapa en vivo</div>
+                <h2 class="fleet-section-title">Mapa en vivo<span class="fleet-page-title-dot">.</span></h2>
                 <LiveRouteMap :driver="liveLocation" :destination="destinationCoord" :route="routeResult" :trail="trail" />
                 <div v-if="routeError" class="lobo-muted text-caption q-mt-sm">{{ routeError }}</div>
               </q-card-section>
-            </q-card>
+            </section>
 
-            <q-card class="lobo-card">
+            <section class="fleet-glass-panel">
               <q-card-section>
-                <div class="text-subtitle1 lobo-title q-mb-sm">Productos / materiales</div>
+                <h2 class="fleet-section-title">Productos / materiales<span class="fleet-page-title-dot">.</span></h2>
                 <q-list separator>
                   <q-item v-for="(item, i) in order.items" :key="item.id ?? i">
                     <q-item-section>
@@ -55,35 +66,43 @@
                   <q-item v-if="!order.items?.length"><q-item-section class="lobo-muted">Sin ítems</q-item-section></q-item>
                 </q-list>
               </q-card-section>
-            </q-card>
+            </section>
           </div>
 
           <div class="col-12 col-md-5">
-            <q-card class="lobo-card q-mb-md">
+            <section class="fleet-glass-panel">
               <q-card-section class="q-gutter-sm">
-                <div class="text-subtitle1 lobo-title">Acciones</div>
-                <q-btn v-if="auth.isDriver && order.status === 0" color="primary" class="full-width" icon="pan_tool"
-                  label="Reclamar pedido" :loading="busy === 'claim'" @click="claim" />
-                <q-btn v-if="order.status === 1 && (auth.isDriver || auth.isManager)" color="positive" class="full-width"
-                  icon="check_circle" label="Marcar entregado" :loading="busy === 'complete'" @click="complete" />
-                <q-btn v-if="auth.isManager && order.status === 0" color="positive" outline class="full-width"
-                  icon="check_circle" label="Marcar entregado (gerencia)" :loading="busy === 'complete'" @click="complete" />
+                <h2 class="fleet-section-title">Acciones<span class="fleet-page-title-dot">.</span></h2>
+                <button v-if="auth.isDriver && order.status === 0" type="button" class="owc__btn owc__btn--take full-width"
+                  :disabled="busy === 'claim'" @click="claim">
+                  <q-icon name="pan_tool" /> {{ busy === 'claim' ? 'Reclamando…' : 'Tomar pedido' }}
+                </button>
+                <button v-if="order.status === 1 && (auth.isDriver || auth.isManager)" type="button"
+                  class="owc__btn owc__btn--done full-width" :disabled="busy === 'complete'" @click="complete">
+                  <q-icon name="check_circle" /> Marcar entregado
+                </button>
+                <button v-if="auth.isManager && order.status === 0" type="button"
+                  class="owc__btn owc__btn--done full-width" :disabled="busy === 'complete'" @click="complete">
+                  <q-icon name="check_circle" /> Marcar entregado (gerencia)
+                </button>
                 <template v-if="order.status === 1 && (auth.isDriver || auth.isAdmin)">
-                  <q-btn outline :color="gps.active ? 'negative' : 'secondary'" class="full-width"
-                    :icon="gps.active ? 'location_off' : 'my_location'"
-                    :label="gps.active ? 'Detener GPS en segundo plano' : 'Compartir ubicación (GPS)'"
-                    :loading="busy === 'location'" @click="toggleGps" />
+                  <button type="button" class="owc__btn full-width"
+                    :class="gps.active ? 'owc__btn--route-missing' : 'owc__btn--map'"
+                    :disabled="busy === 'location'" @click="toggleGps">
+                    <q-icon :name="gps.active ? 'location_off' : 'my_location'" />
+                    {{ gps.active ? 'Detener GPS en segundo plano' : 'Compartir ubicación (GPS)' }}
+                  </button>
                   <div v-if="gps.active" class="lobo-muted text-caption">
                     GPS {{ gps.native ? 'en segundo plano activo' : 'web activo (mantén la pestaña abierta)' }}
                     <template v-if="gps.lastSentAt"> · último envío {{ fmtDate(gps.lastSentAt) }}</template>
                   </div>
-                  <div v-if="gps.error" class="text-negative text-caption">{{ gps.error }}</div>
+                  <div v-if="gps.error" class="lobo-banner lobo-banner--error">{{ gps.error }}</div>
                 </template>
-                <div v-if="order.status === 2" class="text-positive"><q-icon name="check_circle" /> Entrega completada</div>
+                <div v-if="order.status === 2" class="lobo-banner lobo-banner--success"><q-icon name="check_circle" /> Entrega completada</div>
               </q-card-section>
-            </q-card>
+            </section>
 
-            <q-card v-if="auth.isManager" class="lobo-card q-mb-md">
+            <section v-if="auth.isManager" class="fleet-glass-panel">
               <q-card-section class="q-gutter-sm">
                 <div class="text-subtitle1 lobo-title">Enlace público de seguimiento</div>
                 <div class="lobo-muted text-caption">
@@ -91,61 +110,83 @@
                 </div>
                 <div v-if="publicLink" class="row items-center q-gutter-sm">
                   <q-input :model-value="publicLink" readonly outlined dense class="col" />
-                  <q-btn color="primary" icon="content_copy" label="Copiar" @click="copyLink" />
+                  <button type="button" class="owc__btn owc__btn--take" @click="copyLink">
+                    <q-icon name="content_copy" /> Copiar
+                  </button>
                 </div>
                 <div v-else-if="linkActive" class="lobo-muted text-caption">
                   Hay un enlace activo (vence {{ fmtDate(linkExpiresAt) }}), pero por seguridad no se puede
                   volver a mostrar: genera uno nuevo si lo necesitas.
                 </div>
                 <div class="row q-gutter-sm">
-                  <q-btn color="primary" icon="link" :label="publicLink || linkActive ? 'Generar nuevo enlace' : 'Generar enlace'"
-                    :loading="busy === 'link'" @click="generateLink" />
-                  <q-btn v-if="linkActive || publicLink" flat color="negative" icon="link_off" label="Revocar"
-                    :loading="busy === 'revoke'" @click="revokeLink" />
+                  <button type="button" class="owc__btn owc__btn--map" :disabled="busy === 'link'" @click="generateLink">
+                    <q-icon name="link" /> {{ publicLink || linkActive ? 'Generar nuevo enlace' : 'Generar enlace' }}
+                  </button>
+                  <button v-if="linkActive || publicLink" type="button" class="owc__btn owc__btn--route-missing"
+                    :disabled="busy === 'revoke'" @click="revokeLink">
+                    <q-icon name="link_off" /> Revocar
+                  </button>
                 </div>
               </q-card-section>
-            </q-card>
+            </section>
 
-            <q-card v-if="auth.isAdmin" class="lobo-card q-mb-md">
+            <section v-if="auth.isAdmin" class="fleet-glass-panel">
               <q-card-section>
-                <div class="text-subtitle1 lobo-title q-mb-sm">Reacción del gerente</div>
-                <div class="row q-gutter-xs">
-                  <q-btn v-for="r in reactions" :key="r.value" round flat size="lg" :label="r.emoji"
-                    :color="order.adminReaction === r.value ? 'primary' : 'grey'"
-                    :outline="order.adminReaction === r.value" @click="react(r.value)">
-                    <q-tooltip>{{ r.label }}</q-tooltip>
-                  </q-btn>
-                  <q-btn v-if="order.adminReaction" flat dense label="Quitar" @click="react(null)" />
+                <h2 class="fleet-section-title">Reacción del gerente<span class="fleet-page-title-dot">.</span></h2>
+                <div class="orb" style="border-radius: 14px; border: 1px solid rgba(148,163,184,0.12)">
+                  <div class="orb__row">
+                    <button
+                      v-for="r in reactions"
+                      :key="r.value"
+                      type="button"
+                      class="orb__trigger"
+                      :class="{ 'orb__trigger--active': order.adminReaction === r.value }"
+                      :aria-label="r.label"
+                      :aria-pressed="order.adminReaction === r.value"
+                      @click="react(r.value)"
+                    >
+                      {{ r.emoji }}
+                      <q-tooltip>{{ r.label }}</q-tooltip>
+                    </button>
+                    <button v-if="order.adminReaction" type="button" class="owc__btn" @click="react(null)">Quitar</button>
+                  </div>
                 </div>
                 <div class="lobo-muted text-caption">Las reacciones negativas penalizan el score en reportes.</div>
               </q-card-section>
-            </q-card>
+            </section>
 
-            <q-card v-if="auth.isManager" class="lobo-card">
-              <q-card-section>
-                <div class="text-subtitle1 lobo-title q-mb-sm">Observaciones</div>
-                <q-list separator>
-                  <q-item v-for="obs in observations" :key="obs.id">
-                    <q-item-section>
-                      <q-item-label>{{ obs.body }}</q-item-label>
-                      <q-item-label caption>{{ obs.author?.fullName || obs.author?.email }} · {{ fmtDate(obs.createdAt) }}</q-item-label>
-                    </q-item-section>
-                    <q-item-section side>
-                      <q-btn flat round dense icon="delete" color="negative" @click="deleteObservation(obs.id)" />
-                    </q-item-section>
-                  </q-item>
-                  <q-item v-if="!observations.length"><q-item-section class="lobo-muted">Sin observaciones</q-item-section></q-item>
-                </q-list>
-                <div class="row q-gutter-sm q-mt-sm">
-                  <q-input v-model="newObservation" label="Nueva observación" outlined dense class="col" @keyup.enter="addObservation" />
-                  <q-btn color="primary" icon="send" :loading="busy === 'obs'" @click="addObservation" />
+            <section v-if="auth.isManager" class="tom-dialog">
+              <div class="tom-head">
+                <div>
+                  <h2 class="tom-title">Observaciones de transporte</h2>
+                  <p class="lobo-muted text-caption" style="margin: 0.25rem 0 0">Notas internas de gerencia sobre este pedido.</p>
                 </div>
-              </q-card-section>
-            </q-card>
+              </div>
+              <div class="q-pa-md">
+                <div v-if="observations.length" class="column q-gutter-sm">
+                  <div v-for="obs in observations" :key="obs.id" class="tom-item">
+                    <div class="col">
+                      <p class="tom-item-body">{{ obs.body }}</p>
+                      <p class="tom-item-meta">{{ obs.author?.fullName || obs.author?.email }} · {{ fmtDate(obs.createdAt) }}</p>
+                    </div>
+                    <q-btn flat round dense icon="delete" color="negative" aria-label="Eliminar observación"
+                      @click="deleteObservation(obs.id)" />
+                  </div>
+                </div>
+                <div v-else class="lobo-muted">Sin observaciones</div>
+                <div class="row q-gutter-sm q-mt-md">
+                  <q-input v-model="newObservation" label="Nueva observación" outlined dense class="col" @keyup.enter="addObservation" />
+                  <button type="button" class="owc__btn owc__btn--take" :disabled="busy === 'obs'" @click="addObservation">
+                    <q-icon name="send" /> Agregar
+                  </button>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
       </template>
     </StateView>
+    </div>
   </q-page>
 </template>
 
@@ -199,6 +240,10 @@ const reactions = [
   { value: 'sad', emoji: '😢', label: 'Mal' },
   { value: 'angry', emoji: '😠', label: 'Muy mal' },
 ]
+
+function reactionEmoji(r: string) {
+  return ({ like: '👍', love: '❤️', care: '🤗', haha: '😂', wow: '😮', sad: '😢', angry: '😠' })[r] ?? ''
+}
 
 async function load() {
   loading.value = true

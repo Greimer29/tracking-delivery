@@ -1,8 +1,14 @@
 <template>
-  <q-page padding>
-    <div class="text-h5 lobo-title q-mb-md">Reportes de jornada y desempeño</div>
+  <q-page class="fleet-shell">
+    <div class="fleet-shell-inner fleet-shell-inner--wide">
+      <div class="fleet-page-head">
+        <div>
+          <h1 class="fleet-page-title">Reportes<span class="fleet-page-title-dot">.</span></h1>
+          <p class="fleet-page-sub">Jornada, desempeño por empleado, vehículos y turnos del periodo.</p>
+        </div>
+      </div>
 
-    <q-card class="lobo-card q-pa-md q-mb-md">
+    <section class="fleet-glass-panel">
       <div class="row q-col-gutter-md items-end">
         <q-input v-model="from" label="Desde" type="date" outlined dense class="col-6 col-sm-3" />
         <q-input v-model="to" label="Hasta" type="date" outlined dense class="col-6 col-sm-3" />
@@ -11,9 +17,11 @@
         <q-select v-model="employeeId" label="Empleado" outlined dense clearable class="col-12 col-sm-3"
           :options="employeeOptions" emit-value map-options
           hint="Empleados con entregas en el rango" />
-        <q-btn color="primary" icon="search" label="Consultar" :loading="loading" @click="load" />
+        <button type="button" class="fleet-btn-new" :disabled="loading" @click="load">
+          <q-icon name="search" /> {{ loading ? 'Consultando…' : 'Consultar' }}
+        </button>
       </div>
-    </q-card>
+    </section>
 
     <q-tabs v-model="tab" no-caps active-color="primary" align="left" class="q-mb-md">
       <q-tab name="employees" icon="people" label="Empleados" />
@@ -25,7 +33,7 @@
       <!-- Empleados -->
       <div v-if="tab === 'employees'" class="row q-col-gutter-md">
         <div v-for="row in employees" :key="row.employeeId ?? 'none'" class="col-12 col-md-6">
-          <q-card class="lobo-card q-pa-md">
+          <article class="lobo-card q-pa-md">
             <div class="row items-center">
               <div>
                 <div class="lobo-title">{{ row.employee?.fullName || row.employee?.email || 'Sin conductor asignado' }}</div>
@@ -34,7 +42,7 @@
               <q-space />
               <q-circular-progress :value="row.performanceScore" size="56px" :thickness="0.18"
                 :color="row.performanceScore >= 90 ? 'positive' : row.performanceScore >= 70 ? 'warning' : 'negative'"
-                track-color="grey-3" show-value class="lobo-title" />
+                track-color="rgba(148,163,184,0.22)" show-value class="lobo-title" />
             </div>
             <div class="q-mt-sm text-caption">
               Factura → entrega: {{ fmtMinutes(row.avgInvoiceToDeliveryMinutes) }} ·
@@ -54,13 +62,13 @@
                 {{ m.category }}: {{ fmtNum(m.quantity, 1) }} ({{ m.orders }} pedidos)
               </q-chip>
             </div>
-          </q-card>
+          </article>
         </div>
         <div v-if="!employees.length" class="col-12 lobo-muted text-center q-pa-lg">Sin entregas en el rango</div>
       </div>
 
       <!-- Vehículos -->
-      <q-table v-else-if="tab === 'vehicles'" flat class="lobo-card" :rows="vehicles" :columns="vehicleColumns"
+      <q-table v-else-if="tab === 'vehicles'" flat class="fleet-table-wrap" :rows="vehicles" :columns="vehicleColumns"
         row-key="vehicleId" :pagination="{ rowsPerPage: 20 }" no-data-label="Sin vehículos">
         <template #body-cell-fuel="props">
           <q-td :props="props" style="min-width: 160px">
@@ -73,7 +81,7 @@
       <!-- Turnos -->
       <div v-else class="row q-col-gutter-md">
         <div v-for="row in shifts" :key="row.shiftId" class="col-12 col-md-6">
-          <q-card class="lobo-card q-pa-md">
+          <article class="lobo-card q-pa-md">
             <div class="lobo-title">
               {{ row.employee?.fullName || row.employee?.email || `Empleado ${row.employee?.id}` }} ·
               {{ row.vehicle?.code }} {{ row.vehicle?.name }}
@@ -87,14 +95,13 @@
             </div>
             <FuelBar v-if="row.vehicle?.fuelPercent !== undefined" class="q-mt-sm" :percent="row.vehicle.fuelPercent"
               :current="row.vehicle.currentFuelLiters" :capacity="row.vehicle.tankCapacityLiters" :low="row.vehicle.lowFuel" />
-            <q-banner v-for="alert in row.alerts" :key="alert" class="bg-amber-1 text-amber-10 q-mt-sm" dense rounded>
-              <q-icon name="warning" /> {{ alert }}
-            </q-banner>
-          </q-card>
+            <div v-for="alert in row.alerts" :key="alert" class="lobo-banner lobo-banner--warn q-mt-sm"><q-icon name="warning" /> {{ alert }}</div>
+          </article>
         </div>
         <div v-if="!shifts.length" class="col-12 lobo-muted text-center q-pa-lg">Sin turnos en el rango</div>
       </div>
     </StateView>
+    </div>
   </q-page>
 </template>
 
