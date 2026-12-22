@@ -55,15 +55,7 @@
                   :capacity="v.tankCapacityLiters"
                   :low="v.lowFuel"
                 />
-                <button
-                  v-else-if="auth.isManager"
-                  type="button"
-                  class="fleet-fuel-cta q-mt-sm"
-                  @click.stop="openFuelConfig(v)"
-                >
-                  <q-icon name="local_gas_station" size="15px" /> Configurar combustible
-                </button>
-                <div v-else class="lobo-muted text-caption q-mt-sm">Combustible sin configurar</div>
+                <div v-else class="fleet-fuel-muted q-mt-sm">Sin datos de combustible</div>
               </span>
             </div>
           </div>
@@ -87,19 +79,7 @@
               :capacity="panelVehicle.tankCapacityLiters"
               :low="panelVehicle.lowFuel"
             />
-            <div v-if="panelVehicle.fuelPercent == null && auth.isManager" class="lobo-banner lobo-banner--warn q-mb-md row items-center justify-between q-gutter-sm">
-              <span>Esta unidad aún no tiene capacidad de tanque configurada.</span>
-              <button type="button" class="fleet-fuel-cta" @click="openFuelConfig(panelVehicle)">
-                <q-icon name="local_gas_station" size="15px" /> Configurar ahora
-              </button>
-            </div>
-            <div v-if="panelVehicle.lowFuel" class="lobo-banner lobo-banner--error q-mb-md">
-              Combustible bajo en esta unidad.
-            </div>
             <div class="row q-gutter-sm">
-              <button v-if="auth.isManager" type="button" class="owc__btn owc__btn--map" @click="openFuelConfig(panelVehicle)">
-                <q-icon name="local_gas_station" /> Configurar combustible
-              </button>
               <button type="button" class="owc__btn owc__btn--take" @click="openExpense(panelVehicle)">
                 <q-icon name="receipt_long" /> Gasto / recarga
               </button>
@@ -109,7 +89,7 @@
               <button type="button" class="owc__btn" @click="openPanel(panelVehicle)">
                 <q-icon name="history" /> Historial
               </button>
-              <button v-if="auth.isAdmin" type="button" class="owc__btn" @click="openVehicle(panelVehicle)">
+              <button v-if="auth.isManager" type="button" class="owc__btn" @click="openVehicle(panelVehicle)">
                 <q-icon name="edit" /> Editar
               </button>
             </div>
@@ -130,81 +110,6 @@
           </section>
         </div>
       </StateView>
-
-      <!-- Configurar combustible (dedicado) -->
-      <q-dialog v-model="fuelConfigOpen" persistent>
-        <q-card class="fleet-modal-panel" style="width: 480px; max-width: 94vw">
-          <q-card-section>
-            <div class="fleet-modal-title">
-              Configurar combustible — {{ selectedVehicle?.code }}<span class="fleet-modal-title-dot">.</span>
-            </div>
-            <div class="lobo-muted text-caption">
-              {{ selectedVehicle?.name }} · Define la capacidad del tanque, nivel actual y rendimiento para activar el monitoreo.
-            </div>
-          </q-card-section>
-          <q-card-section>
-            <q-form @submit.prevent="saveFuelConfig" class="q-gutter-md">
-              <div class="row q-col-gutter-sm">
-                <div class="col-12 col-sm-6">
-                  <q-input
-                    v-model.number="fuelForm.tankCapacityLiters"
-                    label="Capacidad del tanque (L) *"
-                    type="number"
-                    min="1"
-                    step="any"
-                    outlined
-                    dense
-                    hide-bottom-space
-                    placeholder="Ej. 45"
-                  />
-                </div>
-                <div class="col-12 col-sm-6">
-                  <q-input
-                    v-model.number="fuelForm.currentFuelLiters"
-                    label="Nivel actual / inicial (L) *"
-                    type="number"
-                    min="0"
-                    step="any"
-                    outlined
-                    dense
-                    hide-bottom-space
-                    placeholder="Ej. 35"
-                  />
-                </div>
-                <div class="col-12">
-                  <q-input
-                    v-model.number="fuelForm.avgConsumptionKmPerLiter"
-                    label="Rendimiento promedio (km/L)"
-                    type="number"
-                    min="0"
-                    step="any"
-                    outlined
-                    dense
-                    hide-bottom-space
-                    placeholder="Ej. 12.5"
-                  />
-                </div>
-              </div>
-
-              <div class="fleet-fuel-preview">
-                <div class="text-caption lobo-muted q-mb-xs">Vista previa del indicador</div>
-                <FuelBar
-                  :percent="fuelPreviewPercent"
-                  :current="fuelForm.currentFuelLiters ?? 0"
-                  :capacity="fuelForm.tankCapacityLiters ?? 0"
-                  :low="fuelPreviewPercent != null && fuelPreviewPercent <= 20"
-                />
-              </div>
-
-              <div v-if="dialogError" class="lobo-banner lobo-banner--error">{{ dialogError }}</div>
-              <div class="row justify-end q-gutter-sm">
-                <q-btn flat label="Cancelar" v-close-popup />
-                <q-btn type="submit" color="primary" label="Guardar combustible" :loading="busy" />
-              </div>
-            </q-form>
-          </q-card-section>
-        </q-card>
-      </q-dialog>
 
       <!-- Nuevo / Editar vehículo -->
       <q-dialog v-model="vehicleOpen" persistent>
@@ -240,20 +145,15 @@
                 </div>
               </div>
 
-              <div class="fleet-fuel-box">
-                <div class="text-caption text-weight-bold text-light-blue-3 q-mb-sm">
-                  <q-icon name="local_gas_station" size="16px" class="q-mr-xs" /> Configuración de combustible
+              <div class="row q-col-gutter-sm">
+                <div class="col-12 col-sm-6">
+                  <q-input v-model.number="vehicleForm.tankCapacityLiters" label="Capacidad del tanque (L)" type="number" min="0" step="any" outlined dense hide-bottom-space />
                 </div>
-                <div class="row q-col-gutter-sm">
-                  <div class="col-12 col-sm-4">
-                    <q-input v-model.number="vehicleForm.tankCapacityLiters" label="Capacidad tanque (L)" type="number" min="0" step="any" outlined dense hide-bottom-space />
-                  </div>
-                  <div class="col-12 col-sm-4">
-                    <q-input v-model.number="vehicleForm.currentFuelLiters" label="Nivel inicial (L)" type="number" min="0" step="any" outlined dense hide-bottom-space />
-                  </div>
-                  <div class="col-12 col-sm-4">
-                    <q-input v-model.number="vehicleForm.avgConsumptionKmPerLiter" label="Rendimiento (km/L)" type="number" min="0" step="any" outlined dense hide-bottom-space />
-                  </div>
+                <div class="col-12 col-sm-6">
+                  <q-input v-model.number="vehicleForm.currentFuelLiters" label="Combustible actual (L)" type="number" min="0" step="any" outlined dense hide-bottom-space />
+                </div>
+                <div class="col-12 col-sm-6">
+                  <q-input v-model.number="vehicleForm.avgConsumptionKmPerLiter" label="Rendimiento (km/L)" type="number" min="0" step="any" outlined dense hide-bottom-space />
                 </div>
               </div>
 
@@ -454,7 +354,7 @@ function handleConfigureVehicleQuery() {
   const found = vehicles.value.find((v) => v.id === targetId)
   if (found) {
     panelVehicleId.value = found.id
-    if (auth.isManager) openFuelConfig(found)
+    if (auth.isManager) openVehicle(found)
     void router.replace({ name: 'fleet', query: {} })
   }
 }
@@ -477,67 +377,6 @@ watch(
   () => route.query.configureVehicle,
   () => handleConfigureVehicleQuery(),
 )
-
-// Configurar combustible (modal dedicado)
-const selectedVehicle = ref<Vehicle | null>(null)
-const fuelConfigOpen = ref(false)
-const fuelForm = reactive({
-  tankCapacityLiters: null as number | null,
-  currentFuelLiters: null as number | null,
-  avgConsumptionKmPerLiter: null as number | null,
-})
-const fuelPreviewPercent = computed(() => {
-  const cap = Number(fuelForm.tankCapacityLiters ?? 0)
-  const cur = Number(fuelForm.currentFuelLiters ?? 0)
-  if (!Number.isFinite(cap) || cap <= 0) return null
-  return Math.round(Math.min(100, Math.max(0, (cur / cap) * 100)))
-})
-
-function openFuelConfig(v: Vehicle) {
-  selectedVehicle.value = v
-  panelVehicleId.value = v.id
-  dialogError.value = null
-  fuelForm.tankCapacityLiters = Number(v.tankCapacityLiters ?? 0) > 0 ? Number(v.tankCapacityLiters) : null
-  fuelForm.currentFuelLiters = Number(v.currentFuelLiters ?? 0) > 0 ? Number(v.currentFuelLiters) : 0
-  fuelForm.avgConsumptionKmPerLiter =
-    v.avgConsumptionKmPerLiter != null && Number(v.avgConsumptionKmPerLiter) > 0
-      ? Number(v.avgConsumptionKmPerLiter)
-      : null
-  fuelConfigOpen.value = true
-}
-
-async function saveFuelConfig() {
-  if (!selectedVehicle.value) return
-  const cap = Number(fuelForm.tankCapacityLiters ?? 0)
-  const cur = Number(fuelForm.currentFuelLiters ?? 0)
-  if (!Number.isFinite(cap) || cap <= 0) {
-    dialogError.value = 'La capacidad del tanque debe ser mayor a 0 litros.'
-    return
-  }
-  if (!Number.isFinite(cur) || cur < 0 || cur > cap) {
-    dialogError.value = 'El nivel actual debe estar entre 0 y la capacidad del tanque.'
-    return
-  }
-  busy.value = true
-  dialogError.value = null
-  try {
-    await api.patch(`/fleet/vehicles/${selectedVehicle.value.id}`, {
-      tankCapacityLiters: cap,
-      currentFuelLiters: cur,
-      avgConsumptionKmPerLiter:
-        fuelForm.avgConsumptionKmPerLiter != null && fuelForm.avgConsumptionKmPerLiter > 0
-          ? Number(fuelForm.avgConsumptionKmPerLiter)
-          : undefined,
-    })
-    fuelConfigOpen.value = false
-    $q.notify({ type: 'positive', message: 'Combustible configurado correctamente' })
-    await load()
-  } catch (e) {
-    dialogError.value = apiErrorMessage(e)
-  } finally {
-    busy.value = false
-  }
-}
 
 // Vehículo
 const vehicleOpen = ref(false)
@@ -590,6 +429,7 @@ async function saveVehicle() {
 }
 
 // Gasto / calibración / panel
+const selectedVehicle = ref<Vehicle | null>(null)
 const expenseOpen = ref(false)
 const expenseForm = reactive({
   expenseType: 'gasolina',
@@ -705,34 +545,9 @@ onMounted(load)
 </script>
 
 <style scoped>
-.fleet-fuel-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(251, 191, 36, 0.5);
-  background: rgba(251, 191, 36, 0.14);
-  color: #fde68a;
-  font-size: 0.76rem;
-  font-weight: 700;
-  cursor: pointer;
-  transition: background 0.16s ease, border-color 0.16s ease;
-}
-.fleet-fuel-cta:hover {
-  background: rgba(251, 191, 36, 0.25);
-  border-color: rgba(251, 191, 36, 0.8);
-}
-.fleet-fuel-box {
-  padding: 12px;
-  border-radius: 12px;
-  background: rgba(33, 150, 243, 0.07);
-  border: 1px solid rgba(33, 150, 243, 0.24);
-}
-.fleet-fuel-preview {
-  padding: 12px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(148, 163, 184, 0.18);
+.fleet-fuel-muted {
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 500;
 }
 </style>

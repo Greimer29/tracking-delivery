@@ -185,11 +185,11 @@
               <button
                 v-else
                 type="button"
-                class="reports-config-fuel-btn"
+                class="reports-fuel-muted"
+                title="Editar datos del vehículo"
                 @click="goConfigureFuel(props.row.vehicleId)"
               >
-                <q-icon name="local_gas_station" size="15px" />
-                <span>Configurar combustible</span>
+                Sin configurar <q-icon name="edit" size="12px" />
               </button>
             </q-td>
           </template>
@@ -316,11 +316,11 @@
               <button
                 v-else-if="props.row.vehicle?.id"
                 type="button"
-                class="reports-config-fuel-btn"
+                class="reports-fuel-muted"
+                title="Editar datos del vehículo"
                 @click="goConfigureFuel(props.row.vehicle.id)"
               >
-                <q-icon name="local_gas_station" size="15px" />
-                <span>Configurar</span>
+                Sin configurar <q-icon name="edit" size="12px" />
               </button>
               <span v-else class="lobo-muted">—</span>
             </q-td>
@@ -738,22 +738,22 @@ onMounted(load)
   color: #f8fafc !important;
 }
 
-.reports-config-fuel-btn {
+.reports-fuel-muted {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  border-radius: 9px;
-  border: 1px solid rgba(251, 191, 36, 0.45);
-  background: rgba(251, 191, 36, 0.12);
-  color: #fde68a;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #64748b;
   font-size: 0.76rem;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
-  transition: background 0.16s ease, border-color 0.16s ease;
+  transition: color 0.16s ease;
 }
-.reports-config-fuel-btn:hover {
-  background: rgba(251, 191, 36, 0.22);
-  border-color: rgba(251, 191, 36, 0.75);
+.reports-fuel-muted:hover {
+  color: #94a3b8;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 </style>
