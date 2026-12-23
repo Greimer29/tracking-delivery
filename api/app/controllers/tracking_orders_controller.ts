@@ -5,6 +5,7 @@ import manualTrackingOrderService, {
   ManualOrderError,
 } from '#services/manual_tracking_order_service'
 import trackingOrderQueryService from '#services/tracking_order_query_service'
+import trackingOrderLookupService from '#services/tracking_order_lookup_service'
 import { createManualTrackingOrderValidator } from '#validators/tracking_orders'
 import type { HttpContext } from '@adonisjs/core/http'
 import { DateTime } from 'luxon'
@@ -35,6 +36,11 @@ export default class TrackingOrdersController {
       }
       throw error
     }
+  }
+
+  /** GET /tracking-orders/lookup?q= — ubicar pedido por código, cliente, token/hash o enlace /track/... */
+  async lookup(ctx: HttpContext) {
+    return trackingOrderLookupService.lookup(ctx)
   }
 
   async dashboard(ctx: HttpContext) {

@@ -233,46 +233,147 @@
 
       <!-- Historial de combustible y gastos -->
       <q-dialog v-model="panelOpen">
-        <q-card class="fleet-modal-panel" style="width: 680px; max-width: 95vw">
-          <q-card-section class="row items-center">
-            <div class="fleet-modal-title">
-              {{ selectedVehicle?.code }} · Historial<span class="fleet-modal-title-dot">.</span>
+        <q-card class="fleet-modal-panel vh">
+          <!-- Cabecera -->
+          <header class="vh__head">
+            <div class="vh__head-icon"><q-icon name="history" size="22px" /></div>
+            <div class="vh__head-text">
+              <div class="vh__title">
+                <span class="vh__code">{{ selectedVehicle?.code }}</span>
+                <span class="vh__dot">·</span>
+                <span class="vh__name">{{ selectedVehicle?.name }}</span>
+              </div>
+              <div class="vh__sub">Historial de combustible y gastos</div>
             </div>
-            <q-space />
-            <q-btn flat round dense icon="close" v-close-popup />
-          </q-card-section>
-          <q-card-section style="max-height: 70vh; overflow: auto">
-            <StateView :loading="panelLoading" :error="panelError" @retry="selectedVehicle && openPanel(selectedVehicle)">
-              <div class="lobo-title q-mb-xs">Movimientos de combustible</div>
-              <q-list dense separator class="q-mb-md">
-                <q-item v-for="log in fuelLogs" :key="log.id">
-                  <q-item-section>
-                    <q-item-label>
-                      {{ fuelLogLabel(log.type) }} · {{ log.litersDelta >= 0 ? '+' : '' }}{{ fmtNum(log.litersDelta) }} L
-                      ({{ fmtNum(log.litersBefore) }} → {{ fmtNum(log.litersAfter) }} L)
-                    </q-item-label>
-                    <q-item-label caption>
-                      {{ fmtDate(log.createdAt) }}
-                      <template v-if="log.distanceKm"> · {{ fmtNum(log.distanceKm) }} km</template>
-                      <template v-if="log.note"> · {{ log.note }}</template>
-                    </q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item v-if="!fuelLogs.length"><q-item-section class="lobo-muted">Sin movimientos de combustible</q-item-section></q-item>
-              </q-list>
+            <span
+              v-if="selectedVehicle"
+              class="fleet-vcard-pill vh__status"
+              :class="selectedVehicle.operationalStatus === 'en_viaje' ? 'fleet-vcard-pill--trip' : selectedVehicle.operationalStatus === 'out_of_service' ? 'fleet-vcard-pill--off' : 'fleet-vcard-pill--active'"
+            >
+              {{ statusLabel(selectedVehicle.operationalStatus) }}
+            </span>
+            <q-btn flat round dense icon="close" color="grey-4" aria-label="Cerrar" v-close-popup />
+          </header>
 
-              <div class="lobo-title q-mb-xs">Gastos recientes</div>
-              <q-list dense separator>
-                <q-item v-for="exp in panelExpenses" :key="exp.id">
-                  <q-item-section>
-                    <q-item-label>{{ expenseLabel(exp.expenseType) }} · {{ fmtCurrency(exp.amount) }} {{ exp.currency }}</q-item-label>
-                    <q-item-label caption>{{ fmtDate(exp.expenseDate) }}<template v-if="exp.notes"> · {{ exp.notes }}</template></q-item-label>
-                  </q-item-section>
-                </q-item>
-                <q-item v-if="!panelExpenses.length"><q-item-section class="lobo-muted">Sin gastos</q-item-section></q-item>
-              </q-list>
-            </StateView>
-          </q-card-section>
+          <StateView :loading="panelLoading" :error="panelError" @retry="selectedVehicle && openPanel(selectedVehicle)">
+            <!-- KPIs resumen -->
+            <div class="vh__kpis">
+              <div class="vh__kpi">
+                <div class="vh__kpi-label">Nivel actual</div>
+                <div class="vh__kpi-value">
+                  <template v-if="selectedVehicle?.fuelPercent != null">
+                    {{ selectedVehicle.fuelPercent }}%
+                    <small>· {{ fmtNum(selectedVehicle.currentFuelLiters) }}/{{ fmtNum(selectedVehicle.tankCapacityLiters) }} L</small>
+                  </template>
+                  <template v-else><small class="vh__muted">Sin datos</small></template>
+                </div>
+                <FuelBar
+                  v-if="selectedVehicle?.fuelPercent != null"
+                  class="vh__kpi-bar"
+                  :percent="selectedVehicle.fuelPercent"
+                  :current="selectedVehicle.currentFuelLiters"
+                  :capacity="selectedVehicle.tankCapacityLiters"
+                  :low="selectedVehicle.lowFuel"
+                />
+              </div>
+              <div class="vh__kpi">
+                <div class="vh__kpi-label">Total recargado</div>
+                <div class="vh__kpi-value vh__pos">+{{ fmtNum(totalRefilled) }} L</div>
+                <div class="vh__kpi-meta">{{ refillCount }} recarga{{ refillCount === 1 ? '' : 's' }}</div>
+              </div>
+              <div class="vh__kpi">
+                <div class="vh__kpi-label">Total consumido</div>
+                <div class="vh__kpi-value vh__neg">-{{ fmtNum(totalConsumed) }} L</div>
+                <div class="vh__kpi-meta">{{ consumptionCount }} entrega{{ consumptionCount === 1 ? '' : 's' }}</div>
+              </div>
+              <div class="vh__kpi">
+                <div class="vh__kpi-label">Total gastos</div>
+                <div class="vh__kpi-value">{{ fmtCurrency(totalExpenses) }}</div>
+                <div class="vh__kpi-meta">{{ panelExpenses.length }} registro{{ panelExpenses.length === 1 ? '' : 's' }}</div>
+              </div>
+            </div>
+
+            <!-- Pestañas -->
+            <div class="vh__tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                class="vh__tab"
+                :class="{ 'is-active': historyTab === 'fuel' }"
+                :aria-selected="historyTab === 'fuel'"
+                @click="historyTab = 'fuel'"
+              >
+                <q-icon name="local_gas_station" size="16px" /> Combustible <span class="vh__tab-count">{{ fuelLogs.length }}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="vh__tab"
+                :class="{ 'is-active': historyTab === 'expenses' }"
+                :aria-selected="historyTab === 'expenses'"
+                @click="historyTab = 'expenses'"
+              >
+                <q-icon name="receipt_long" size="16px" /> Gastos <span class="vh__tab-count">{{ panelExpenses.length }}</span>
+              </button>
+            </div>
+
+            <!-- Listas -->
+            <div class="vh__list">
+              <template v-if="historyTab === 'fuel'">
+                <article v-for="log in fuelRows" :key="log.id" class="vh__row">
+                  <div class="vh__row-top">
+                    <div class="vh__row-left">
+                      <span class="vh__pill" :class="`vh__pill--${log.type}`">{{ fuelLogLabel(log.type) }}</span>
+                      <span class="vh__delta" :class="log.litersDelta > 0 ? 'vh__pos' : log.litersDelta < 0 ? 'vh__neg' : ''">
+                        {{ log.litersDelta > 0 ? '+' : log.litersDelta < 0 ? '-' : '' }}{{ fmtNum(Math.abs(log.litersDelta)) }} L
+                      </span>
+                    </div>
+                    <time class="vh__date">{{ fmtDate(log.createdAt) }}</time>
+                  </div>
+                  <div class="vh__row-chips">
+                    <span class="vh__chip vh__chip--level">
+                      {{ fmtNum(log.litersBefore) }} L <q-icon name="arrow_forward" size="12px" /> {{ fmtNum(log.litersAfter) }} L
+                    </span>
+                    <span v-if="log.distanceKm" class="vh__chip">
+                      <q-icon name="route" size="12px" /> {{ fmtNum(log.distanceKm) }} km
+                    </span>
+                    <router-link
+                      v-if="log.orderCode"
+                      class="vh__chip vh__chip--order"
+                      :to="{ name: 'order-detail', params: { numeroDocumento: log.orderCode } }"
+                      @click="panelOpen = false"
+                    >
+                      <q-icon name="receipt" size="12px" /> {{ log.orderCode }}
+                    </router-link>
+                    <span v-if="log.cleanNote" class="vh__note">{{ log.cleanNote }}</span>
+                  </div>
+                </article>
+                <div v-if="!fuelLogs.length" class="vh__empty">
+                  <q-icon name="local_gas_station" size="28px" />
+                  <span>Sin movimientos de combustible registrados</span>
+                </div>
+              </template>
+
+              <template v-else>
+                <article v-for="exp in panelExpenses" :key="exp.id" class="vh__row">
+                  <div class="vh__row-top">
+                    <div class="vh__row-left">
+                      <span class="vh__pill" :class="`vh__pill--exp-${exp.expenseType}`">{{ expenseLabel(exp.expenseType) }}</span>
+                      <span class="vh__delta">{{ fmtCurrency(exp.amount) }}</span>
+                    </div>
+                    <time class="vh__date">{{ fmtDate(exp.expenseDate) }}</time>
+                  </div>
+                  <div v-if="exp.notes" class="vh__row-chips">
+                    <span class="vh__note">{{ exp.notes }}</span>
+                  </div>
+                </article>
+                <div v-if="!panelExpenses.length" class="vh__empty">
+                  <q-icon name="receipt_long" size="28px" />
+                  <span>Sin gastos registrados para esta unidad</span>
+                </div>
+              </template>
+            </div>
+          </StateView>
         </q-card>
       </q-dialog>
     </div>
@@ -296,6 +397,7 @@ interface FuelLog {
   litersBefore: number
   litersAfter: number
   distanceKm: number | null
+  orderId?: number | null
   note: string | null
   createdAt: string
 }
@@ -338,11 +440,23 @@ function statusLabel(s?: string) {
   return statusOptions.find((o) => o.value === s)?.label ?? s ?? '—'
 }
 function expenseLabel(s: string) {
-  return expenseOptions.find((o) => o.value === s)?.label ?? s
+  const map: Record<string, string> = {
+    gasolina: 'Gasolina',
+    fuel: 'Gasolina',
+    pieza: 'Repuesto',
+    parts: 'Repuesto',
+    averia: 'Reparación',
+    breakdown: 'Reparación',
+    mantenimiento: 'Mantenimiento',
+    maintenance: 'Mantenimiento',
+    otro: 'Otro',
+    other: 'Otro',
+  }
+  return map[s] ?? expenseOptions.find((o) => o.value === s)?.label ?? s
 }
 function fuelLogLabel(s: string) {
   return (
-    { refill: 'Recarga', consumption: 'Consumo por entrega', calibration: 'Calibración', initial: 'Nivel inicial' }[s] ??
+    ({ refill: 'Recarga', consumption: 'Consumo', calibration: 'Calibración', initial: 'Inicial' } as Record<string, string>)[s] ??
     s
   )
 }
@@ -520,8 +634,38 @@ const panelLoading = ref(false)
 const panelError = ref<string | null>(null)
 const fuelLogs = ref<FuelLog[]>([])
 const panelExpenses = ref<PanelExpense[]>([])
+const historyTab = ref<'fuel' | 'expenses'>('fuel')
+
+/** Código de pedido dentro de notas técnicas: "Consumo delivery MAN-...: 3.3 km (gps) / 30 km/L = 0.1 L" */
+const ORDER_CODE_RE = /\b([A-Z]{2,5}-[A-Z0-9][A-Z0-9-]{2,})\b/
+
+function parseFuelNote(log: FuelLog): { orderCode: string | null; cleanNote: string | null } {
+  const note = (log.note ?? '').trim()
+  if (!note) return { orderCode: null, cleanNote: null }
+  const m = note.match(ORDER_CODE_RE)
+  const orderCode: string | null = m?.[1] ?? null
+  // Notas técnicas generadas por el sistema: se ocultan (el dato ya está en chips).
+  if (/^(consumo delivery|delivery)\b/i.test(note)) return { orderCode, cleanNote: null }
+  if (/^nivel inicial al registrar/i.test(note)) return { orderCode, cleanNote: null }
+  let clean = note
+  if (orderCode) clean = clean.replace(orderCode, '').replace(/\s{2,}/g, ' ').replace(/^[\s:·-]+|[\s:·-]+$/g, '')
+  return { orderCode, cleanNote: clean || null }
+}
+
+const fuelRows = computed(() => fuelLogs.value.map((log) => ({ ...log, ...parseFuelNote(log) })))
+const totalRefilled = computed(() =>
+  fuelLogs.value.filter((l) => l.litersDelta > 0 && l.type !== 'initial').reduce((s, l) => s + Number(l.litersDelta || 0), 0),
+)
+const refillCount = computed(() => fuelLogs.value.filter((l) => l.type === 'refill').length)
+const totalConsumed = computed(() =>
+  fuelLogs.value.filter((l) => l.litersDelta < 0).reduce((s, l) => s + Math.abs(Number(l.litersDelta || 0)), 0),
+)
+const consumptionCount = computed(() => fuelLogs.value.filter((l) => l.type === 'consumption').length)
+const totalExpenses = computed(() => panelExpenses.value.reduce((s, e) => s + Number(e.amount || 0), 0))
+
 async function openPanel(v: Vehicle) {
   selectedVehicle.value = v
+  historyTab.value = 'fuel'
   panelOpen.value = true
   panelLoading.value = true
   panelError.value = null
@@ -545,6 +689,273 @@ onMounted(load)
 </script>
 
 <style scoped>
+/* ---------- Historial del vehículo (modal rediseñado) ---------- */
+.vh {
+  width: 760px;
+  max-width: 96vw;
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+  background: #14161d;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.vh__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(255, 255, 255, 0.02);
+}
+.vh__head-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #93c5fd;
+  background: rgba(33, 150, 243, 0.16);
+  border: 1px solid rgba(33, 150, 243, 0.35);
+}
+.vh__head-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.vh__title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+.vh__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+}
+.vh__dot { color: #64748b; }
+.vh__name {
+  font-weight: 600;
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vh__sub {
+  font-size: 0.76rem;
+  color: #94a3b8;
+  margin-top: 1px;
+}
+.vh__status {
+  position: static !important;
+  flex-shrink: 0;
+}
+
+.vh__kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 18px 6px;
+}
+.vh__kpi {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  min-width: 0;
+}
+.vh__kpi-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+.vh__kpi-value {
+  margin-top: 3px;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vh__kpi-value small {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #94a3b8;
+}
+.vh__kpi-meta {
+  margin-top: 2px;
+  font-size: 0.72rem;
+  color: #64748b;
+}
+.vh__kpi-bar { margin-top: 6px; }
+.vh__kpi-bar :deep(.row) { display: none; }
+.vh__muted { color: #64748b; }
+.vh__pos { color: #4ade80 !important; }
+.vh__neg { color: #fbbf24 !important; }
+
+.vh__tabs {
+  display: flex;
+  gap: 6px;
+  padding: 10px 18px 0;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+}
+.vh__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  margin-bottom: -1px;
+}
+.vh__tab:hover { color: #e2e8f0; }
+.vh__tab.is-active {
+  color: #f8fafc;
+  border-bottom-color: #2196f3;
+}
+.vh__tab-count {
+  font-size: 0.7rem;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.18);
+  color: #cbd5e1;
+}
+.vh__tab.is-active .vh__tab-count {
+  background: rgba(33, 150, 243, 0.25);
+  color: #bfdbfe;
+}
+
+.vh__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 18px 18px;
+  overflow: auto;
+  max-height: 46vh;
+  min-height: 140px;
+}
+.vh__row {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+.vh__row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.vh__row-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.vh__pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.vh__pill--consumption { color: #fcd34d; border-color: rgba(251, 191, 36, 0.4); background: rgba(251, 191, 36, 0.12); }
+.vh__pill--refill { color: #86efac; border-color: rgba(74, 222, 128, 0.4); background: rgba(74, 222, 128, 0.12); }
+.vh__pill--initial { color: #93c5fd; border-color: rgba(33, 150, 243, 0.4); background: rgba(33, 150, 243, 0.12); }
+.vh__pill--calibration { color: #c4b5fd; border-color: rgba(167, 139, 250, 0.45); background: rgba(167, 139, 250, 0.12); }
+.vh__pill--exp-gasolina, .vh__pill--exp-fuel { color: #86efac; border-color: rgba(74, 222, 128, 0.4); background: rgba(74, 222, 128, 0.12); }
+.vh__pill--exp-pieza, .vh__pill--exp-parts { color: #93c5fd; border-color: rgba(33, 150, 243, 0.4); background: rgba(33, 150, 243, 0.12); }
+.vh__pill--exp-averia, .vh__pill--exp-breakdown { color: #fca5a5; border-color: rgba(248, 113, 113, 0.45); background: rgba(248, 113, 113, 0.12); }
+.vh__pill--exp-mantenimiento, .vh__pill--exp-maintenance { color: #c4b5fd; border-color: rgba(167, 139, 250, 0.45); background: rgba(167, 139, 250, 0.12); }
+.vh__delta {
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vh__date {
+  font-size: 0.74rem;
+  color: #94a3b8;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.vh__row-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.vh__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vh__chip--level { color: #e2e8f0; }
+.vh__chip--order {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: #c4b5fd;
+  border-color: rgba(167, 139, 250, 0.35);
+  text-decoration: none;
+}
+.vh__chip--order:hover { background: rgba(167, 139, 250, 0.16); }
+.vh__note {
+  font-size: 0.76rem;
+  color: #94a3b8;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.vh__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 28px 12px;
+  color: #64748b;
+  font-size: 0.84rem;
+  border: 1px dashed rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+}
+
+@media (max-width: 599px) {
+  .vh__head { padding: 12px; gap: 10px; }
+  .vh__title { font-size: 0.98rem; flex-wrap: wrap; }
+  .vh__status { display: none; }
+  .vh__kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 12px 4px; gap: 8px; }
+  .vh__tabs { padding: 8px 12px 0; }
+  .vh__list { padding: 10px 12px 14px; max-height: 50vh; }
+  .vh__row-top { flex-wrap: wrap; }
+}
+
 .fleet-fuel-muted {
   color: #64748b;
   font-size: 0.72rem;

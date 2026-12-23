@@ -7,24 +7,6 @@
           <p class="fleet-page-sub">Standalone y ERP · actualiza para ver cambios</p>
         </div>
         <div class="fleet-head-actions">
-          <div v-if="auth.isManager" class="orders-view-toggle" role="group" aria-label="Vista de pedidos">
-            <button
-              type="button"
-              class="orders-view-btn"
-              :class="{ 'is-active': viewMode === 'table' }"
-              @click="viewMode = 'table'"
-            >
-              <q-icon name="table_chart" size="16px" /> Monitor tabla
-            </button>
-            <button
-              type="button"
-              class="orders-view-btn"
-              :class="{ 'is-active': viewMode === 'cards' }"
-              @click="viewMode = 'cards'"
-            >
-              <q-icon name="view_agenda" size="16px" /> Tarjetas
-            </button>
-          </div>
           <button type="button" class="fleet-btn-refresh" :disabled="loading" @click="load">
             <q-icon name="refresh" :class="{ 'animate-spin': loading }" /> Actualizar
           </button>
@@ -81,18 +63,9 @@
 
       <!-- Barra de filtros compacta (Admin/Supervisor: filtros avanzados + Exportar CSV) -->
       <div v-if="auth.isManager" class="orders-admin-filters">
-        <q-input
-          v-model="search"
-          placeholder="Buscar factura o cliente…"
-          outlined
-          dense
-          hide-bottom-space
-          clearable
-          debounce="200"
-          class="orders-flt orders-flt--search"
-        >
-          <template #prepend><q-icon name="search" size="18px" /></template>
-        </q-input>
+        <div class="orders-flt orders-flt--search">
+          <OrderLookup v-model="search" variant="inline" />
+        </div>
 
         <q-select
           v-model="filter"
@@ -188,17 +161,9 @@
 
       <!-- Barra de filtros clásica para conductores -->
       <div v-else class="row q-col-gutter-sm q-mb-md items-center">
-        <q-input
-          v-model="search"
-          label="Buscar por código o cliente"
-          outlined
-          dense
-          clearable
-          class="col-12 col-sm-5"
-          debounce="200"
-        >
-          <template #prepend><q-icon name="search" /></template>
-        </q-input>
+        <div class="col-12 col-sm-6">
+          <OrderLookup v-model="search" variant="inline" />
+        </div>
         <q-btn-toggle
           v-model="filter"
           class="col-12 col-sm-auto orders-filter"
@@ -216,7 +181,7 @@
         @retry="load"
       >
         <!-- MONITOR TABLA ADMIN -->
-        <div v-if="auth.isManager && viewMode === 'table'" class="orders-table-panel">
+        <div v-if="showTable" class="orders-table-panel">
           <q-table
             :rows="filtered"
             :columns="tableColumns"
@@ -368,111 +333,22 @@
           </q-table>
         </div>
 
-        <!-- VISTA TARJETAS (conductores y opción admin) -->
+        <!-- VISTA TARJETAS: automática en pantallas < 1024px (y siempre para repartidores en móvil) -->
         <div v-else class="fleet-pedidos-cards">
-          <article
+          <OrderWideCard
             v-for="order in filtered"
             :key="order.numeroDocumento"
-            class="owc"
-            :class="{ 'owc--expanded': expanded === order.numeroDocumento }"
-          >
-            <div class="owc__header-row">
-              <div class="owc__header">
-                <div class="owc__header-top">
-                  <div v-if="order.vehicle || order.claimedBy" class="owc__assignee">
-                    <div class="owc__assignee-ring">
-                      <span class="owc__assignee-initials">{{ initials(order) }}</span>
-                    </div>
-                    <span v-if="order.vehicle" class="owc__assignee-code">{{ order.vehicle.code }}</span>
-                  </div>
-                  <div class="owc__center">
-                    <div class="owc__desc">
-                      {{ order.descripcionPedido || order.customerName || 'Sin cliente' }}
-                    </div>
-                    <div class="owc__sub">
-                      <q-icon name="person" size="15px" /> {{ order.customerName || 'Sin cliente' }}
-                      · <q-icon name="place" size="15px" /> {{ order.destinationAddress || 'Sin dirección' }}
-                    </div>
-                    <div class="row items-center q-gutter-sm">
-                      <span class="owc__doc-v">{{ order.numeroDocumento }}</span>
-                      <span v-if="order.montoTotal != null" class="owc__amount-v">{{ fmtNum(order.montoTotal, 2) }}</span>
-                    </div>
-                    <div class="owc__badges">
-                      <OrderStatusBadge :status="order.status" />
-                      <span class="owc__pill" :class="order.source === 'manual' ? 'owc__pill--sync' : ''">
-                        {{ order.source === 'manual' ? 'Manual' : 'ERP' }}
-                      </span>
-                      <span v-if="order.items?.length" class="owc__pill owc__pill--muted">
-                        {{ order.items.length }} ítems
-                      </span>
-                      <span v-if="order.adminReaction" class="owc__pill owc__pill--reaction">
-                        {{ reactionEmoji(order.adminReaction) }}
-                      </span>
-                      <span v-if="order.transportObservationsCount" class="owc__pill">
-                        💬 {{ order.transportObservationsCount }}
-                      </span>
-                    </div>
-                    <div v-if="order.claimedBy" class="owc__sub">
-                      Encargado: <strong style="color: #e2e8f0">{{ order.claimedBy.fullName || order.claimedBy.email }}</strong>
-                      <template v-if="order.vehicle"> · {{ order.vehicle.code }} {{ order.vehicle.name }}</template>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="owc__header-end">
-                <div class="owc__timer" :class="timerTone(order)">
-                  <span class="owc__timer-label">{{ order.status === 2 ? 'Facturado' : 'Desde factura' }}</span>
-                  <span class="owc__timer-digits" :class="timerDigitTone(order)">{{ elapsed(order) }}</span>
-                  <span class="owc__sub" style="font-size: 0.68rem">{{ fmtDate(order.invoicedAt) }}</span>
-                </div>
-              </div>
-            </div>
-
-            <ul v-if="expanded === order.numeroDocumento && order.items?.length" class="owc__items">
-              <li v-for="(item, i) in order.items" :key="item.id ?? i" class="owc__item-row">
-                <span class="owc__cell--desc">
-                  {{ item.descripcionItem }}
-                  <span v-if="item.codigoItem" class="owc__cell--code"> · {{ item.codigoItem }}</span>
-                  <span v-if="item.materialCategory" class="lobo-muted"> · {{ item.materialCategory }}</span>
-                </span>
-                <span>
-                  <span class="owc__cell--qty">{{ fmtNum(item.cantidad, 2) }}</span>
-                  <span class="lobo-muted"> {{ item.codigoUnidadVenta || '' }}</span>
-                  <span v-if="item.precio" class="owc__cell--price"> · {{ fmtNum(item.precio, 2) }}</span>
-                </span>
-              </li>
-            </ul>
-
-            <div class="owc__actions">
-              <button
-                v-if="order.items?.length"
-                type="button"
-                class="owc__btn"
-                :aria-expanded="expanded === order.numeroDocumento"
-                @click="expanded = expanded === order.numeroDocumento ? null : order.numeroDocumento"
-              >
-                <q-icon :name="expanded === order.numeroDocumento ? 'expand_less' : 'expand_more'" />
-                {{ expanded === order.numeroDocumento ? 'Ocultar ítems' : 'Ver ítems' }}
-              </button>
-              <router-link
-                class="owc__btn owc__btn--map"
-                :to="{ name: 'order-detail', params: { numeroDocumento: order.numeroDocumento } }"
-              >
-                <q-icon name="map" /> Detalle / mapa
-              </router-link>
-              <q-space />
-              <button
-                v-if="auth.isDriver && order.status === 0"
-                type="button"
-                class="owc__btn owc__btn--take"
-                :disabled="claiming === order.numeroDocumento"
-                @click="claim(order)"
-              >
-                <q-icon name="pan_tool" />
-                {{ claiming === order.numeroDocumento ? 'Reclamando…' : 'Tomar pedido' }}
-              </button>
-            </div>
-          </article>
+            :order="order"
+            :expanded="expanded === order.numeroDocumento"
+            :elapsed-text="elapsed(order)"
+            :elapsed-minutes="elapsedMinutes(order)"
+            :is-manager="auth.isManager"
+            :can-claim="auth.isDriver"
+            :claiming="claiming === order.numeroDocumento"
+            @toggle="expanded = expanded === order.numeroDocumento ? null : order.numeroDocumento"
+            @assign="openAssignDialog(order)"
+            @claim="claim(order)"
+          />
         </div>
       </StateView>
 
@@ -567,12 +443,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useQuasar, type QTableColumn } from 'quasar'
-import { api, apiErrorMessage, apiStatus, copyText, fmtCurrency, fmtDate, fmtNum } from 'src/services/api'
+import { api, apiErrorMessage, apiStatus, copyText, fmtCurrency, fmtDate } from 'src/services/api'
 import { useAuthStore } from 'stores/auth'
 import type { AssignOptions, Order } from 'src/types/api'
 import StateView from 'components/StateView.vue'
 import OrderStatusBadge from 'components/OrderStatusBadge.vue'
 import ManualOrderDialog from 'components/ManualOrderDialog.vue'
+import OrderWideCard from 'components/OrderWideCard.vue'
+import OrderLookup from 'components/OrderLookup.vue'
 
 const POSITIVE_REACTIONS = ['like', 'love', 'care']
 const NEGATIVE_REACTIONS = ['sad', 'angry']
@@ -584,9 +462,9 @@ const error = ref<string | null>(null)
 const orders = ref<Order[]>([])
 const assignOptions = ref<AssignOptions>({ drivers: [], vehicles: [] })
 
-const viewMode = ref<'table' | 'cards'>(
-  auth.isManager && $q.screen.width >= 1024 ? 'table' : 'cards',
-)
+// Vista automática: tabla densa para admin/supervisor en escritorio (>= 1024px);
+// tarjetas limpias en móvil/tablet y para repartidores.
+const showTable = computed(() => auth.isManager && $q.screen.width >= 1024)
 const search = ref('')
 const filter = ref<'all' | 'available' | 'inway' | 'mine' | 'delivered'>('all')
 const driverFilter = ref<number | null>(null)
@@ -789,14 +667,6 @@ function reactionEmoji(r: string) {
   return ({ like: '👍', love: '❤️', care: '🤗', haha: '😂', wow: '😮', sad: '😢', angry: '😠' })[r] ?? ''
 }
 
-function initials(order: Order) {
-  const name = order.claimedBy?.fullName || order.claimedBy?.email || order.vehicle?.code || '?'
-  return name
-    .split(/s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? '')
-    .join('')
-}
 
 function elapsedMinutes(order: Order) {
   const refIso = order.invoicedAt || order.createdAt
@@ -830,21 +700,7 @@ function timePillClass(order: Order) {
   return 'is-ok'
 }
 
-function timerTone(order: Order) {
-  const m = elapsedMinutes(order)
-  if (order.status === 2) return 'owc__timer--ok'
-  if (m != null && m >= 60) return 'owc__timer--danger'
-  if (m != null && m >= 30) return 'owc__timer--warn'
-  return 'owc__timer--ok'
-}
 
-function timerDigitTone(order: Order) {
-  const m = elapsedMinutes(order)
-  if (order.status === 2) return 'owc__timer-digits--ok'
-  if (m != null && m >= 60) return 'owc__timer-digits--danger'
-  if (m != null && m >= 30) return 'owc__timer-digits--warn'
-  return 'owc__timer-digits--ok'
-}
 
 async function toggleReaction(order: Order, reaction: 'like' | 'angry') {
   reactingDoc.value = order.numeroDocumento
@@ -1039,31 +895,6 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.orders-view-toggle {
-  display: inline-flex;
-  padding: 3px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(148, 163, 184, 0.2);
-}
-.orders-view-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: 0;
-  background: transparent;
-  color: #94a3b8;
-  font-size: 0.78rem;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-.orders-view-btn.is-active {
-  background: #2196f3;
-  color: #fff;
-}
-
 /* Compact single-row Admin Filter Bar */
 .orders-admin-filters {
   display: flex;
@@ -1078,8 +909,8 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(12px);
 }
 .orders-flt--search {
-  flex: 1 1 180px;
-  min-width: 160px;
+  flex: 1 1 340px;
+  min-width: 300px;
 }
 .orders-flt--sm {
   flex: 0 1 130px;
@@ -1136,13 +967,30 @@ onBeforeUnmount(() => {
 /* Admin Monitor Table */
 .orders-table-panel {
   border-radius: 16px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
   background: rgba(255, 255, 255, 0.035);
   border: 1px solid rgba(148, 163, 184, 0.16);
   backdrop-filter: blur(12px);
 }
 .orders-monitor-table {
   background: transparent;
+}
+/* Tabla compacta en escritorio mediano para que la columna Acciones no quede recortada */
+@media (min-width: 1024px) and (max-width: 1599px) {
+  :deep(.orders-monitor-table th),
+  :deep(.orders-monitor-table td) {
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+  }
+  .orders-veh-sub {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .orders-eval-cell { gap: 3px; }
+  .orders-react-btn { padding: 3px 5px; }
 }
 :deep(.orders-monitor-table thead th) {
   font-size: 0.72rem;
@@ -1310,6 +1158,31 @@ onBeforeUnmount(() => {
   border-color: rgba(33, 150, 243, 0.4);
   background: rgba(33, 150, 243, 0.16);
   color: #93c5fd;
+}
+
+/* Móvil: filtros apilados con alturas uniformes y sin amontonarse */
+@media (max-width: 599px) {
+  .orders-admin-filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px;
+  }
+  .orders-admin-filters .orders-flt {
+    flex: none;
+    min-width: 0;
+    width: 100%;
+  }
+  .orders-admin-filters .orders-flt--search {
+    grid-column: 1 / -1;
+  }
+  .orders-admin-filters .orders-csv-btn {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+  .orders-admin-filters .orders-flt-clear {
+    width: 100%;
+  }
 }
 
 .orders-modal-card {

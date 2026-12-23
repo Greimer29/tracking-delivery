@@ -98,6 +98,7 @@ router
           'storeTransportObservation',
         ])
         router.get('pedidos/stored', [TrackingOrdersController, 'index'])
+        router.get('pedidos/lookup', [TrackingOrdersController, 'lookup'])
         router.get('pedidos/dashboard', [TrackingOrdersController, 'dashboard'])
         router.get('pedidos/:numeroDocumento/destination-preview', [
           TrackingOrderLocationController,
@@ -161,6 +162,17 @@ router
       .prefix('admin')
       .as('admin')
       .use([middleware.auth(), middleware.role(['admin'])])
+
+    // Búsqueda global de pedidos (código, factura, cliente, token/hash o enlace /track/...).
+    // Autenticado: admin, supervisor y repartidor (cuentas aprobadas).
+    router
+      .group(() => {
+        router.get('lookup', [TrackingOrdersController, 'lookup'])
+        router.get('/', [TrackingOrdersController, 'index'])
+      })
+      .prefix('tracking-orders')
+      .as('tracking-orders')
+      .use(middleware.auth())
 
     // Centro de Control y Monitor Admin: admin/supervisor.
     router
