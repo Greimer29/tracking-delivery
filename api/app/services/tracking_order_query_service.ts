@@ -5,6 +5,7 @@ import {
   isGeocodingConfigured,
 } from '#services/google_geocoding_service'
 import type { HttpContext } from '@adonisjs/core/http'
+import { escapeLike, parseLookupInput } from '#services/tracking_order_lookup_service'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 
@@ -39,6 +40,19 @@ class TrackingOrderQueryService {
     const tipo = request.input('tipofac')
     if (tipo) {
       query.where('tipoFactura', tipo)
+    }
+
+    // ?q= búsqueda server-side sobre toda la tabla (código, cliente, descripción, dirección).
+    const rawQ = String(request.input('q', '') ?? '').trim()
+    if (rawQ) {
+      const { value } = parseLookupInput(rawQ)
+      const like = '%' + escapeLike(value) + '%'
+      query.where((b) => {
+        b.whereRaw('numero_documento LIKE ?', [like])
+          .orWhereRaw('customer_name LIKE ?', [like])
+          .orWhereRaw('descripcion_pedido LIKE ?', [like])
+          .orWhereRaw('destination_address LIKE ?', [like])
+      })
     }
 
     const paginated = await query.paginate(page, perPage)
