@@ -88,7 +88,8 @@ async function submit() {
   error.value = null
   try {
     await auth.login(email.value.trim(), password.value)
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/pedidos'
+    const defaultPath = auth.isManager ? '/dashboard' : '/pedidos'
+    const redirect = typeof route.query.redirect === 'string' && route.query.redirect !== '/' ? route.query.redirect : defaultPath
     await router.push(redirect)
   } catch (e) {
     error.value = apiErrorMessage(e)
@@ -113,3 +114,4 @@ async function submit() {
   min-height: 44px;
 }
 </style>
+

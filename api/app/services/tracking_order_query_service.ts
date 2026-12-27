@@ -1,9 +1,7 @@
 import TrackingOrder from '#models/tracking_order'
 import { enrichOrderListRows } from '#services/tracking_order_transport_meta_service'
 import { applyQueueOrderForList } from '#services/tracking_orders_queue_order'
-import {
-  isGeocodingConfigured,
-} from '#services/google_geocoding_service'
+import { isGeocodingConfigured } from '#services/google_geocoding_service'
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
@@ -40,6 +38,9 @@ class TrackingOrderQueryService {
     if (tipo) {
       query.where('tipoFactura', tipo)
     }
+
+    // La búsqueda de pedidos se hace únicamente vía POST /tracking-orders/lookup
+    // (con alcance por rol). Un eventual ?q= en esta lista se ignora a propósito.
 
     const paginated = await query.paginate(page, perPage)
     const body = paginated.serialize() as {
@@ -97,7 +98,6 @@ class TrackingOrderQueryService {
       serverTime: DateTime.utc().toISO()!,
     })
   }
-
 }
 
 export default new TrackingOrderQueryService()

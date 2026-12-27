@@ -1,7 +1,7 @@
 <template>
   <q-layout view="hHh Lpr lFf">
     <q-header class="app-topbar">
-      <q-toolbar style="min-height: var(--app-topbar-h); padding: 0.4rem 0.65rem">
+      <q-toolbar class="app-topbar-toolbar" style="min-height: var(--app-topbar-h); padding: 0.4rem 0.65rem">
         <button
           type="button"
           class="app-sidebar-toggle"
@@ -17,7 +17,9 @@
           <span class="app-topbar-brand-text">Lobo<span class="app-topbar-company-dot">.</span>Go</span>
         </router-link>
         <q-space />
-        <div class="app-topbar-user-text gt-xs q-mr-sm">
+        <!-- Buscador rápido global: código, factura, cliente, hash/token o enlace /track/... -->
+        <OrderLookup variant="topbar" />
+        <div class="app-topbar-user-text gt-sm q-mr-sm">
           <span class="app-topbar-name">{{ auth.user?.fullName || auth.user?.email }}</span>
           <span class="app-topbar-role">{{ roleLabel }}</span>
         </div>
@@ -104,6 +106,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { useAuthStore } from 'stores/auth'
+import OrderLookup from 'components/OrderLookup.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -142,6 +145,9 @@ async function logout() {
 </script>
 
 <style scoped>
+.app-topbar-toolbar {
+  position: relative;
+}
 .app-sidebar-toggle {
   display: inline-flex;
   align-items: center;
@@ -200,3 +206,4 @@ async function logout() {
   }
 }
 </style>
+

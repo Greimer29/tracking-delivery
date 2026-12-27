@@ -82,3 +82,110 @@ export interface RouteResult {
   destination: Coord
   cached: boolean
 }
+
+export type DashboardPeriod = 'today' | '7d' | '30d'
+
+export interface DashboardKpis {
+  totalOrders: number
+  pendingOrders: number
+  inProgressOrders: number
+  deliveredOrders: number
+  cancelledOrders: number
+  completionRatePct: number
+  avgDeliveryMinutes: number | null
+  totalOrderValue: number
+  totalExpenses: number
+  expenseRatioPct: number
+  netEvaluation: number
+  activeDriversCount: number
+  activeVehiclesCount: number
+  pendingUsersCount: number
+  negativeReactionsCount: number
+  lowFuelVehiclesCount: number
+}
+
+export interface DashboardLiveMapItem {
+  id: number
+  numeroDocumento: string
+  status: number
+  customerName: string | null
+  montoTotal: number
+  destinationAddress: string | null
+  destinationLat: number | null
+  destinationLng: number | null
+  originLat: number | null
+  originLng: number | null
+  driverId: number | null
+  driverName: string | null
+  vehicleId: number | null
+  vehicleCode: string | null
+  vehicleName: string | null
+  driverLat: number | null
+  driverLng: number | null
+  driverLocationAt: string | null
+  elapsedMinutes: number | null
+}
+
+export interface DashboardActiveShift {
+  id: number
+  userId: number
+  driverName: string
+  driverEmail: string
+  vehicleId: number
+  vehicleCode: string
+  vehicleName: string
+  startedAt: string
+  durationMinutes: number
+  deliveredCount: number
+  inProgressCount: number
+  fuelPercent: number | null
+  currentFuelLiters: number | null
+  tankCapacityLiters: number | null
+  lowFuel: boolean
+}
+
+export interface DashboardAlert {
+  id: string
+  severity: 'critical' | 'warning' | 'info'
+  title: string
+  description: string
+  count: number
+  route: string
+}
+
+export interface DashboardDailyPoint {
+  date: string
+  label: string
+  ordersCount: number
+  deliveredCount: number
+  orderValue: number
+  expenses: number
+}
+
+export interface DashboardDriverStat {
+  userId: number
+  fullName: string
+  email: string
+  deliveriesCount: number
+  inProgressCount: number
+  totalOrderValue: number
+  avgDeliveryMinutes: number | null
+  positiveReactions: number
+  negativeReactions: number
+}
+
+export interface AdminDashboardData {
+  period: DashboardPeriod
+  range: { from: string; to: string }
+  kpis: DashboardKpis
+  liveMapItems: DashboardLiveMapItem[]
+  activeShifts: DashboardActiveShift[]
+  alerts: DashboardAlert[]
+  dailySeries: DashboardDailyPoint[]
+  driverLeaderboard: DashboardDriverStat[]
+}
+
+export interface AssignOptions {
+  drivers: { id: number; fullName: string | null; email: string; role: Role }[]
+  vehicles: { id: number; code: string; name: string; operationalStatus: string }[]
+}
