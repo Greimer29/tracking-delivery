@@ -3,7 +3,6 @@ import TrackingOrder from '#models/tracking_order'
 import TrackingOrderLocation from '#models/tracking_order_location'
 import User, { APPROVAL_STATUSES } from '#models/user'
 import Vehicle, { VEHICLE_STATUSES } from '#models/vehicle'
-import VehicleExpense from '#models/vehicle_expense'
 import { NEGATIVE_REACTIONS, POSITIVE_REACTIONS } from '#services/reports_service'
 import { serializeVehicleFuel } from '#services/vehicle_fuel_service'
 import db from '@adonisjs/lucid/services/db'
@@ -16,15 +15,31 @@ export function parseDashboardPeriod(raw: unknown): DashboardPeriod {
   return '30d'
 }
 
+/** Zona horaria operativa del negocio (decisión del dueño): America/Caracas (UTC-4). */
+export const DASHBOARD_TIMEZONE = 'America/Caracas'
+
+/**
+ * Las columnas datetime se guardan en UTC (MySQL con sesión UTC y SQLite de test).
+ * Los drivers devuelven cadenas sin zona, así que se interpretan explícitamente como UTC
+ * para no depender de la zona horaria del proceso.
+ */
 function parseSqlDate(val: unknown): DateTime | null {
   if (!val) return null
-  if (val instanceof DateTime) return val
-  if (val instanceof Date) return DateTime.fromJSDate(val)
-  const s = String(val)
-  const iso = DateTime.fromISO(s)
-  if (iso.isValid) return iso
-  const sql = DateTime.fromSQL(s)
-  return sql.isValid ? sql : null
+  if (val instanceof DateTime) return val.toUTC()
+  if (val instanceof Date) return DateTime.fromJSDate(val, { zone: 'utc' })
+  const s = String(val).trim()
+  if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+    const withZone = DateTime.fromISO(s, { setZone: true })
+    if (withZone.isValid) return withZone.toUTC()
+  }
+  const sql = DateTime.fromSQL(s, { zone: 'utc' })
+  if (sql.isValid) return sql
+  const iso = DateTime.fromISO(s, { zone: 'utc' })
+  return iso.isValid ? iso : null
+}
+
+function toLocal(dt: DateTime | null): DateTime | null {
+  return dt ? dt.setZone(DASHBOARD_TIMEZONE) : null
 }
 
 function deliveredAtFromRow(row: BoundedOrderRow): DateTime | null {
@@ -77,7 +92,7 @@ async function fetchItemTotalsForIds(orderIds: number[]): Promise<Map<number, nu
 
 class AdminDashboardService {
   async overview(period: DashboardPeriod) {
-    const now = DateTime.now()
+    const now = DateTime.now().setZone(DASHBOARD_TIMEZONE)
     const from =
       period === 'today'
         ? now.startOf('day')
@@ -133,10 +148,14 @@ class AdminDashboardService {
         .preload('vehicle')
         .orderBy('startedAt', 'asc'),
       User.query().where('approvalStatus', APPROVAL_STATUSES.PENDING).count('* as total').first(),
-      VehicleExpense.query()
-        .where('expenseDate', '>=', expenseFromSql)
-        .where('expenseDate', '<=', toSql)
-        .orderBy('expenseDate', 'asc'),
+      db
+        .from('vehicle_expenses')
+        .select(['amount', 'expense_date'])
+        .where('expense_date', '>=', expenseFromSql)
+        .where('expense_date', '<=', toSql)
+        .orderBy('expense_date', 'asc') as Promise<
+        Array<{ amount: number | string | null; expense_date: unknown }>
+      >,
       TrackingOrderLocation.query().orderBy('recordedAt', 'desc').limit(300),
     ])
 
@@ -221,8 +240,11 @@ class AdminDashboardService {
     const totalOrderValue = round2(
       ordersInRange.reduce((sum, o) => sum + rowMonetaryValue(o.id, o.monto_total), 0)
     )
-    const expensesInRange = expensesRaw.filter((e) => e.expenseDate >= from && e.expenseDate <= to)
-    const totalExpenses = round2(expensesInRange.reduce((sum, e) => sum + Number(e.amount ?? 0), 0))
+    const expenses = expensesRaw
+      .map((e) => ({ amount: Number(e.amount ?? 0), at: toLocal(parseSqlDate(e.expense_date)) }))
+      .filter((e): e is { amount: number; at: DateTime } => e.at !== null)
+    const expensesInRange = expenses.filter((e) => e.at >= from && e.at <= to)
+    const totalExpenses = round2(expensesInRange.reduce((sum, e) => sum + e.amount, 0))
     const expenseRatioPct =
       totalOrderValue > 0 ? round1((totalExpenses / totalOrderValue) * 100) : 0
     const netEvaluation = round2(totalOrderValue - totalExpenses)
@@ -409,7 +431,7 @@ class AdminDashboardService {
     }
 
     for (const o of boundedOrderRows) {
-      const at = effectiveAtFromRow(o)
+      const at = toLocal(effectiveAtFromRow(o))
       if (!at || at < seriesStart || at > to) continue
       const bucket = seriesBuckets.get(at.toFormat('yyyy-MM-dd'))
       if (!bucket) continue
@@ -418,9 +440,9 @@ class AdminDashboardService {
       bucket.orderValue = round2(bucket.orderValue + rowMonetaryValue(o.id, o.monto_total))
     }
 
-    for (const e of expensesRaw) {
-      if (e.expenseDate < seriesStart || e.expenseDate > to) continue
-      const bucket = seriesBuckets.get(e.expenseDate.toFormat('yyyy-MM-dd'))
+    for (const e of expenses) {
+      if (e.at < seriesStart || e.at > to) continue
+      const bucket = seriesBuckets.get(e.at.toFormat('yyyy-MM-dd'))
       if (!bucket) continue
       bucket.expenses = round2(bucket.expenses + Number(e.amount ?? 0))
     }

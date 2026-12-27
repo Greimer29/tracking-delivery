@@ -56,7 +56,10 @@ export default class TrackingOrdersController {
         .where('role', USER_ROLES.DRIVER)
         .orderBy('fullName', 'asc')
         .select(['id', 'fullName', 'email', 'role']),
-      Vehicle.query().orderBy('code', 'asc').select(['id', 'code', 'name', 'operationalStatus']),
+      Vehicle.query()
+        .whereNot('operationalStatus', VEHICLE_STATUSES.OUT_OF_SERVICE)
+        .orderBy('code', 'asc')
+        .select(['id', 'code', 'name', 'operationalStatus']),
     ])
 
     return response.ok({
@@ -176,6 +179,9 @@ export default class TrackingOrdersController {
         }
         nextShiftId = driverShift.id
       } else {
+        // Preasignación permitida a propósito (decisión del dueño): se puede asignar
+        // un repartidor aprobado aunque no tenga un turno abierto; queda sin shiftId
+        // y el vehículo indicado (si lo hay) no debe estar en el turno activo de otro.
         nextShiftId = null
         if (nextVehicleId !== null) {
           const vehicleShift = await DriverShift.query()

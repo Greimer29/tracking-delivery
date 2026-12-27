@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto'
 import testUtils from '@adonisjs/core/services/test_utils'
 import { test } from '@japa/runner'
 import { DateTime } from 'luxon'
+import db from '@adonisjs/lucid/services/db'
 
 const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`
 const bodyOf = (res: { body: () => unknown }): any => res.body()
@@ -31,6 +32,7 @@ let orderPendingUnclaimed: TrackingOrder
 let orderDelivered: TrackingOrder
 let orderCancelled: TrackingOrder
 let orderOldHistorical: TrackingOrder
+let orderCaracasBoundary: TrackingOrder | null = null
 
 let activeTokenRaw: string
 let revokedTokenRaw: string
@@ -223,6 +225,8 @@ test.group('PR #13 · Lookup security, assign validation, assign-options y dashb
         orderOldHistorical.id,
       ])
       .delete()
+    if (orderCaracasBoundary)
+      await TrackingOrder.query().where('id', orderCaracasBoundary.id).delete()
     await TrackingOrder.query()
       .whereIn('id', [
         orderOwnedByA.id,
@@ -387,6 +391,13 @@ test.group('PR #13 · Lookup security, assign validation, assign-options y dashb
     assert.notInclude(ids, supervisor.id)
     assert.notInclude(ids, pendingDriver.id)
     assert.isTrue(drivers.every((d) => d.role === USER_ROLES.DRIVER))
+
+    const vehicles = bodyOf(res).data.vehicles as Array<{ id: number; operationalStatus: string }>
+    const vehicleIds = vehicles.map((v) => v.id)
+    assert.include(vehicleIds, vehicleA.id)
+    assert.include(vehicleIds, vehicleB.id)
+    assert.notInclude(vehicleIds, vehicleOut.id)
+    assert.isTrue(vehicles.every((v) => v.operationalStatus !== VEHICLE_STATUSES.OUT_OF_SERVICE))
   })
 
   test('PATCH /api/v1/admin/orders/:id/assign valida pedidos cerrados, roles, vehículos y turnos', async ({
@@ -477,11 +488,149 @@ test.group('PR #13 · Lookup security, assign validation, assign-options y dashb
     const data = bodyOf(res).data
     assert.equal(data.period, 'today')
     // El pedido histórico de hace 90 días ($9999) NO debe incluirse en el valor del período de hoy
-    assert.isBelow(data.kpis.totalOrderValue, 9000)
+    // El pedido histórico de hace 90 días ($9999) NO debe incluirse en el valor del período de hoy.
+    // Se compara contra el total de pedidos de hoy calculado directamente en BD (la BD SQLite de
+    // test acumula datos de otras suites, por eso no se usa un umbral fijo).
+    const startUtc = DateTime.now().setZone('America/Caracas').startOf('day').toUTC()
+    const effExpr =
+      '(CASE WHEN status = 2 THEN COALESCE(sadev_completed_pushed_at, updated_at) ELSE COALESCE(invoiced_at, created_at, updated_at) END)'
+    const rows = (await db
+      .from('tracking_orders')
+      .select(['id', 'monto_total'])
+      .whereRaw(effExpr + ' >= ?', [startUtc.toFormat('yyyy-MM-dd HH:mm:ss')])) as Array<{
+      id: number
+      monto_total: number | string | null
+    }>
+    let expected = 0
+    for (const row of rows) {
+      const direct = Number(row.monto_total ?? 0)
+      if (direct > 0) {
+        expected += direct
+        continue
+      }
+      const items = await db
+        .from('tracking_order_items')
+        .where('tracking_order_id', row.id)
+        .select(db.raw('SUM(COALESCE(cantidad, 0) * COALESCE(precio, 0)) as t'))
+        .first()
+      expected += Number(items?.t ?? 0)
+    }
+    assert.isFalse(rows.some((row) => Number(row.id) === orderOldHistorical.id))
+    assert.equal(
+      Math.round(data.kpis.totalOrderValue * 100) / 100,
+      Math.round(expected * 100) / 100
+    )
 
     const shiftEntry = (data.activeShifts as Array<any>).find((s) => s.id === shiftA.id)
     assert.isDefined(shiftEntry)
     assert.equal(shiftEntry.deliveredCount, 1)
     assert.equal(shiftEntry.inProgressCount, 1)
+  })
+  test('GET /api/v1/tracking-orders?q= y /tracking/pedidos/stored?q= ignoran ?q= (sin búsqueda cruzada)', async ({
+    client,
+    assert,
+  }) => {
+    const idsOf = (res: { body: () => unknown }) =>
+      ((bodyOf(res).data ?? []) as Array<{ id: number }>)
+        .map((o) => Number(o.id))
+        .sort((a, b) => a - b)
+
+    for (const path of ['/api/v1/tracking-orders', '/api/v1/tracking/pedidos/stored']) {
+      for (const user of [driverA, admin]) {
+        const plain = await client.get(path + '?perPage=500').loginAs(user)
+        plain.assertStatus(200)
+        // q que solo coincide con el pedido de otro repartidor (cliente / dirección / código)
+        for (const q of [
+          'ClienteBeta-' + suffix,
+          'Avenida Beta ' + suffix,
+          orderOwnedByB.numeroDocumento,
+        ]) {
+          const withQ = await client
+            .get(path + '?perPage=500&q=' + encodeURIComponent(q))
+            .loginAs(user)
+          withQ.assertStatus(200)
+          assert.deepEqual(idsOf(withQ), idsOf(plain), path + ' debe ignorar ?q=')
+        }
+      }
+    }
+  })
+
+  test('PATCH assign permite preasignar a un repartidor aprobado sin turno abierto', async ({
+    client,
+    assert,
+  }) => {
+    const res = await client
+      .patch('/api/v1/admin/orders/' + orderPendingUnclaimed.id + '/assign')
+      .loginAs(admin)
+      .json({ driverId: driverB.id })
+    res.assertStatus(200)
+    assert.equal(bodyOf(res).data.claimedByUserId, driverB.id)
+    assert.isNull(bodyOf(res).data.shiftId)
+
+    const reset = await client
+      .patch('/api/v1/admin/orders/' + orderPendingUnclaimed.id + '/assign')
+      .loginAs(admin)
+      .json({ driverId: null, vehicleId: null })
+    reset.assertStatus(200)
+  })
+
+  test('GET /api/v1/admin/dashboard usa America/Caracas para límites y buckets diarios', async ({
+    client,
+    assert,
+  }) => {
+    const zone = 'America/Caracas'
+    // Ayer 22:00 en Caracas = hoy 02:00 UTC -> pertenece al día anterior en Caracas.
+    const target = DateTime.now().setZone(zone).minus({ days: 1 }).startOf('day').set({ hour: 22 })
+    const targetUtc = target.toUTC()
+    assert.equal(targetUtc.hour, 2)
+    const caracasKey = target.toFormat('yyyy-MM-dd')
+    const utcKey = targetUtc.toFormat('yyyy-MM-dd')
+    assert.notEqual(caracasKey, utcKey)
+
+    const bucketValue = async () => {
+      const res = await client.get('/api/v1/admin/dashboard?period=7d').loginAs(admin)
+      res.assertStatus(200)
+      const series = bodyOf(res).data.dailySeries as Array<{ date: string; ordersCount: number }>
+      return {
+        target: series.find((b) => b.date === caracasKey)?.ordersCount ?? -1,
+        utcDay: series.find((b) => b.date === utcKey)?.ordersCount ?? -1,
+        dates: series.map((b) => b.date),
+      }
+    }
+
+    const before = await bucketValue()
+    orderCaracasBoundary = await TrackingOrder.create({
+      numeroDocumento: 'PR13-TZ-' + suffix,
+      source: 'manual',
+      customerName: 'ClienteTZ-' + suffix,
+      montoTotal: 10,
+      status: 0,
+      invoicedAt: targetUtc,
+    })
+    // Forzar el valor UTC exacto en BD, independiente de la zona del proceso de test.
+    await db
+      .from('tracking_orders')
+      .where('id', orderCaracasBoundary.id)
+      .update({ invoiced_at: targetUtc.toFormat('yyyy-MM-dd HH:mm:ss') })
+
+    const after = await bucketValue()
+    assert.equal(
+      after.target,
+      before.target + 1,
+      'el pedido de las 22:00 Caracas cuenta en el día Caracas'
+    )
+    assert.equal(after.utcDay, before.utcDay, 'no debe contarse en el día UTC siguiente')
+
+    const today = await client.get('/api/v1/admin/dashboard?period=today').loginAs(admin)
+    today.assertStatus(200)
+    const range = bodyOf(today).data.range as { from: string; to: string }
+    const nowCaracas = DateTime.now().setZone(zone)
+    assert.equal(
+      DateTime.fromISO(range.from).toMillis(),
+      nowCaracas.startOf('day').toMillis(),
+      'today empieza a las 00:00 America/Caracas'
+    )
+    const series = bodyOf(today).data.dailySeries as Array<{ date: string }>
+    assert.equal(series[series.length - 1].date, nowCaracas.toFormat('yyyy-MM-dd'))
   })
 })

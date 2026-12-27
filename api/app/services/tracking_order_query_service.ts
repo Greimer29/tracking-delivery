@@ -1,11 +1,8 @@
 import TrackingOrder from '#models/tracking_order'
 import { enrichOrderListRows } from '#services/tracking_order_transport_meta_service'
 import { applyQueueOrderForList } from '#services/tracking_orders_queue_order'
-import {
-  isGeocodingConfigured,
-} from '#services/google_geocoding_service'
+import { isGeocodingConfigured } from '#services/google_geocoding_service'
 import type { HttpContext } from '@adonisjs/core/http'
-import { escapeLike, parseLookupInput } from '#services/tracking_order_lookup_service'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 
@@ -42,18 +39,8 @@ class TrackingOrderQueryService {
       query.where('tipoFactura', tipo)
     }
 
-    // ?q= búsqueda server-side sobre toda la tabla (código, cliente, descripción, dirección).
-    const rawQ = String(request.input('q', '') ?? '').trim()
-    if (rawQ) {
-      const { value } = parseLookupInput(rawQ)
-      const like = '%' + escapeLike(value) + '%'
-      query.where((b) => {
-        b.whereRaw('numero_documento LIKE ?', [like])
-          .orWhereRaw('customer_name LIKE ?', [like])
-          .orWhereRaw('descripcion_pedido LIKE ?', [like])
-          .orWhereRaw('destination_address LIKE ?', [like])
-      })
-    }
+    // La búsqueda de pedidos se hace únicamente vía POST /tracking-orders/lookup
+    // (con alcance por rol). Un eventual ?q= en esta lista se ignora a propósito.
 
     const paginated = await query.paginate(page, perPage)
     const body = paginated.serialize() as {
@@ -111,7 +98,6 @@ class TrackingOrderQueryService {
       serverTime: DateTime.utc().toISO()!,
     })
   }
-
 }
 
 export default new TrackingOrderQueryService()
