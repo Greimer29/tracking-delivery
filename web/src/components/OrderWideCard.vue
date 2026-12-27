@@ -92,7 +92,7 @@
         <q-icon name="map" /> Detalle / mapa
       </router-link>
       <button
-        v-if="isManager"
+        v-if="isManager && order.status !== 2 && order.status !== 3"
         type="button"
         class="owc__btn olc__btn"
         title="Reasignar repartidor o vehículo"
@@ -101,7 +101,7 @@
         <q-icon name="swap_horiz" /> Reasignar
       </button>
       <button
-        v-if="canClaim && order.status === 0"
+        v-if="canClaim && order.status === 0 && !order.claimedBy"
         type="button"
         class="owc__btn owc__btn--take olc__btn olc__btn--take"
         :disabled="claiming"

@@ -98,7 +98,6 @@ router
           'storeTransportObservation',
         ])
         router.get('pedidos/stored', [TrackingOrdersController, 'index'])
-        router.get('pedidos/lookup', [TrackingOrdersController, 'lookup'])
         router.get('pedidos/dashboard', [TrackingOrdersController, 'dashboard'])
         router.get('pedidos/:numeroDocumento/destination-preview', [
           TrackingOrderLocationController,
@@ -116,10 +115,7 @@ router
         // Enlace público cifrado del pedido: solo admin/supervisor.
         router
           .group(() => {
-            router.post('pedidos/:numeroDocumento/public-token', [
-              PublicTokensController,
-              'store',
-            ])
+            router.post('pedidos/:numeroDocumento/public-token', [PublicTokensController, 'store'])
             router.get('pedidos/:numeroDocumento/public-token', [PublicTokensController, 'show'])
             router.delete('pedidos/:numeroDocumento/public-token', [
               PublicTokensController,
@@ -150,14 +146,8 @@ router
         // Configurar ERP (Fase 2): solo admin por el grupo.
         router.get('erp-config', [AdminErpConfigController, 'show'])
         router.put('erp-config', [AdminErpConfigController, 'update'])
-        router.post('erp-config/rotate-bridge-key', [
-          AdminErpConfigController,
-          'rotateBridgeKey',
-        ])
-        router.post('erp-config/test-connection', [
-          AdminErpConfigController,
-          'testConnection',
-        ])
+        router.post('erp-config/rotate-bridge-key', [AdminErpConfigController, 'rotateBridgeKey'])
+        router.post('erp-config/test-connection', [AdminErpConfigController, 'testConnection'])
       })
       .prefix('admin')
       .as('admin')
@@ -167,7 +157,7 @@ router
     // Autenticado: admin, supervisor y repartidor (cuentas aprobadas).
     router
       .group(() => {
-        router.get('lookup', [TrackingOrdersController, 'lookup'])
+        router.post('lookup', [TrackingOrdersController, 'lookup'])
         router.get('/', [TrackingOrdersController, 'index'])
       })
       .prefix('tracking-orders')
@@ -238,4 +228,3 @@ router
       .as('internal')
   })
   .prefix('/api/v1')
-

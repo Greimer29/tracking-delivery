@@ -243,7 +243,7 @@
                 <span class="vh__dot">·</span>
                 <span class="vh__name">{{ selectedVehicle?.name }}</span>
               </div>
-              <div class="vh__sub">Historial de combustible y gastos</div>
+              <div class="vh__sub">Resumen de los últimos 50 movimientos de combustible y 30 gastos</div>
             </div>
             <span
               v-if="selectedVehicle"
@@ -398,6 +398,7 @@ interface FuelLog {
   litersAfter: number
   distanceKm: number | null
   orderId?: number | null
+  orderCode?: string | null
   note: string | null
   createdAt: string
 }
@@ -636,31 +637,36 @@ const fuelLogs = ref<FuelLog[]>([])
 const panelExpenses = ref<PanelExpense[]>([])
 const historyTab = ref<'fuel' | 'expenses'>('fuel')
 
-/** Código de pedido dentro de notas técnicas: "Consumo delivery MAN-...: 3.3 km (gps) / 30 km/L = 0.1 L" */
-const ORDER_CODE_RE = /\b([A-Z]{2,5}-[A-Z0-9][A-Z0-9-]{2,})\b/
-
-function parseFuelNote(log: FuelLog): { orderCode: string | null; cleanNote: string | null } {
+function cleanFuelNote(log: FuelLog): string | null {
   const note = (log.note ?? '').trim()
-  if (!note) return { orderCode: null, cleanNote: null }
-  const m = note.match(ORDER_CODE_RE)
-  const orderCode: string | null = m?.[1] ?? null
+  if (!note) return null
   // Notas técnicas generadas por el sistema: se ocultan (el dato ya está en chips).
-  if (/^(consumo delivery|delivery)\b/i.test(note)) return { orderCode, cleanNote: null }
-  if (/^nivel inicial al registrar/i.test(note)) return { orderCode, cleanNote: null }
-  let clean = note
-  if (orderCode) clean = clean.replace(orderCode, '').replace(/\s{2,}/g, ' ').replace(/^[\s:·-]+|[\s:·-]+$/g, '')
-  return { orderCode, cleanNote: clean || null }
+  if (/^(consumo delivery|delivery)\b/i.test(note)) return null
+  if (/^nivel inicial al registrar/i.test(note)) return null
+  return note
 }
 
-const fuelRows = computed(() => fuelLogs.value.map((log) => ({ ...log, ...parseFuelNote(log) })))
+const fuelRows = computed(() =>
+  fuelLogs.value.map((log) => ({
+    ...log,
+    orderCode: log.orderCode ?? null,
+    cleanNote: cleanFuelNote(log),
+  })),
+)
 const totalRefilled = computed(() =>
-  fuelLogs.value.filter((l) => l.litersDelta > 0 && l.type !== 'initial').reduce((s, l) => s + Number(l.litersDelta || 0), 0),
+  fuelLogs.value
+    .filter((l) => l.type === 'refill' && l.litersDelta > 0)
+    .reduce((s, l) => s + Number(l.litersDelta || 0), 0),
 )
-const refillCount = computed(() => fuelLogs.value.filter((l) => l.type === 'refill').length)
+const refillCount = computed(() => fuelLogs.value.filter((l) => l.type === 'refill' && l.litersDelta > 0).length)
 const totalConsumed = computed(() =>
-  fuelLogs.value.filter((l) => l.litersDelta < 0).reduce((s, l) => s + Math.abs(Number(l.litersDelta || 0)), 0),
+  fuelLogs.value
+    .filter((l) => l.type === 'consumption' && l.litersDelta < 0)
+    .reduce((s, l) => s + Math.abs(Number(l.litersDelta || 0)), 0),
 )
-const consumptionCount = computed(() => fuelLogs.value.filter((l) => l.type === 'consumption').length)
+const consumptionCount = computed(
+  () => fuelLogs.value.filter((l) => l.type === 'consumption' && l.litersDelta < 0).length,
+)
 const totalExpenses = computed(() => panelExpenses.value.reduce((s, e) => s + Number(e.amount || 0), 0))
 
 async function openPanel(v: Vehicle) {

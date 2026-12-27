@@ -2,7 +2,7 @@ import DriverShift from '#models/driver_shift'
 import { enrichOrderListRows } from '#services/tracking_order_transport_meta_service'
 import TrackingOrder from '#models/tracking_order'
 import { applyQueueOrderForList } from '#services/tracking_orders_queue_order'
-import User from '#models/user'
+import type User from '#models/user'
 import Vehicle, { VEHICLE_STATUSES } from '#models/vehicle'
 import VehicleExpense, { VEHICLE_EXPENSE_TYPES } from '#models/vehicle_expense'
 import VehicleFuelLog from '#models/vehicle_fuel_log'
@@ -399,7 +399,9 @@ export default class FleetController {
   async updateVehicle({ auth, params, request, response }: HttpContext) {
     const user = auth.getUserOrFail() as User
     if (!user.isAdmin && !user.canManageTransportFeedback) {
-      return response.forbidden({ message: 'Solo administradores o supervisores pueden editar vehículos' })
+      return response.forbidden({
+        message: 'Solo administradores o supervisores pueden editar vehículos',
+      })
     }
     const vehicle = await Vehicle.find(Number(params.id))
     if (!vehicle) return response.notFound({ message: 'Motocarrucha no encontrada' })
@@ -472,7 +474,6 @@ export default class FleetController {
     })
   }
 
-
   /**
    * Historial de movimientos de combustible (Fase 4: la UI lo necesita y
    * ningún endpoint lo exponía). Admin/supervisor cualquiera; driver solo
@@ -497,11 +498,17 @@ export default class FleetController {
     const limit = Math.min(200, Math.max(1, Number(request.input('limit', 50)) || 50))
     const logs = await VehicleFuelLog.query()
       .where('vehicleId', id)
+      .preload('order', (q) => q.select(['id', 'numeroDocumento']))
       .orderBy('createdAt', 'desc')
       .orderBy('id', 'desc')
       .limit(limit)
     return response.ok({
-      vehicle: { id: vehicle.id, code: vehicle.code, name: vehicle.name, ...serializeVehicleFuel(vehicle) },
+      vehicle: {
+        id: vehicle.id,
+        code: vehicle.code,
+        name: vehicle.name,
+        ...serializeVehicleFuel(vehicle),
+      },
       logs: logs.map((log) => ({
         id: log.id,
         type: log.type,
@@ -510,6 +517,7 @@ export default class FleetController {
         litersAfter: Number(log.litersAfter),
         distanceKm: log.distanceKm === null ? null : Number(log.distanceKm),
         orderId: log.orderId,
+        orderCode: log.order?.numeroDocumento ?? null,
         expenseId: log.expenseId,
         shiftId: log.shiftId,
         note: log.note,

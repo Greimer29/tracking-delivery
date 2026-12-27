@@ -6,6 +6,7 @@ import Vehicle, { VEHICLE_STATUSES } from '#models/vehicle'
 import VehicleExpense from '#models/vehicle_expense'
 import { NEGATIVE_REACTIONS, POSITIVE_REACTIONS } from '#services/reports_service'
 import { serializeVehicleFuel } from '#services/vehicle_fuel_service'
+import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 
 export type DashboardPeriod = 'today' | '7d' | '30d'
@@ -15,29 +16,64 @@ export function parseDashboardPeriod(raw: unknown): DashboardPeriod {
   return '30d'
 }
 
-function deliveredAt(order: TrackingOrder): DateTime | null {
-  return order.sadevCompletedPushedAt ?? order.updatedAt ?? null
+function parseSqlDate(val: unknown): DateTime | null {
+  if (!val) return null
+  if (val instanceof DateTime) return val
+  if (val instanceof Date) return DateTime.fromJSDate(val)
+  const s = String(val)
+  const iso = DateTime.fromISO(s)
+  if (iso.isValid) return iso
+  const sql = DateTime.fromSQL(s)
+  return sql.isValid ? sql : null
 }
 
-function orderEffectiveAt(order: TrackingOrder): DateTime | null {
-  if (Number(order.status) === 2) return deliveredAt(order)
-  return order.invoicedAt ?? order.createdAt ?? order.updatedAt ?? null
+function deliveredAtFromRow(row: BoundedOrderRow): DateTime | null {
+  return parseSqlDate(row.sadev_completed_pushed_at) ?? parseSqlDate(row.updated_at)
 }
 
-function orderMonetaryValue(order: TrackingOrder): number {
-  const direct = Number(order.montoTotal ?? 0)
-  if (Number.isFinite(direct) && direct > 0) return direct
-  if (order.items?.length) {
-    return order.items.reduce(
-      (sum, item) => sum + Number(item.cantidad ?? 0) * Number(item.precio ?? 0),
-      0
-    )
-  }
-  return 0
+function effectiveAtFromRow(row: BoundedOrderRow): DateTime | null {
+  if (Number(row.status) === 2) return deliveredAtFromRow(row)
+  return (
+    parseSqlDate(row.invoiced_at) ?? parseSqlDate(row.created_at) ?? parseSqlDate(row.updated_at)
+  )
+}
+
+interface BoundedOrderRow {
+  id: number
+  status: number
+  monto_total: number | string | null
+  invoiced_at: unknown
+  transport_started_at: unknown
+  sadev_completed_pushed_at: unknown
+  created_at: unknown
+  updated_at: unknown
+  claimed_by_user_id: number | null
+  admin_reaction: string | null
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100
 const round1 = (n: number) => Math.round(n * 10) / 10
+
+const EFFECTIVE_AT_EXPR =
+  'CASE WHEN status = 2 THEN COALESCE(sadev_completed_pushed_at, updated_at) ELSE COALESCE(invoiced_at, created_at, updated_at) END'
+
+async function fetchItemTotalsForIds(orderIds: number[]): Promise<Map<number, number>> {
+  const map = new Map<number, number>()
+  if (!orderIds.length) return map
+  const rows = (await db
+    .from('tracking_order_items')
+    .whereIn('tracking_order_id', orderIds)
+    .select('tracking_order_id')
+    .select(db.raw('SUM(COALESCE(cantidad, 0) * COALESCE(precio, 0)) as items_total'))
+    .groupBy('tracking_order_id')) as Array<{
+    tracking_order_id: number
+    items_total: number | string | null
+  }>
+  for (const r of rows) {
+    map.set(Number(r.tracking_order_id), Number(r.items_total ?? 0))
+  }
+  return map
+}
 
 class AdminDashboardService {
   async overview(period: DashboardPeriod) {
@@ -52,20 +88,41 @@ class AdminDashboardService {
 
     const seriesDays = period === '30d' ? 14 : 7
     const seriesStart = now.minus({ days: seriesDays - 1 }).startOf('day')
-    const expenseWindowStart = from < seriesStart ? from : seriesStart
-    const expenseFromSql = expenseWindowStart.toUTC().toFormat('yyyy-MM-dd HH:mm:ss')
+    const windowStart = from < seriesStart ? from : seriesStart
+    // Margen de 1 día en la consulta SQL para cubrir diferencias de zona horaria;
+    // el filtrado exacto por [from, to] y [seriesStart, to] se aplica sobre la ventana acotada.
+    const sqlWindowStart = windowStart.minus({ days: 1 }).toUTC().toFormat('yyyy-MM-dd HH:mm:ss')
+    const sqlWindowEnd = to.plus({ days: 1 }).toUTC().toFormat('yyyy-MM-dd HH:mm:ss')
+    const expenseFromSql = windowStart.toUTC().toFormat('yyyy-MM-dd HH:mm:ss')
     const toSql = to.toUTC().toFormat('yyyy-MM-dd HH:mm:ss')
 
     const [
-      allOrders,
+      boundedOrderRows,
+      activeOrdersAll,
       vehicles,
       activeShiftsRaw,
       pendingUsersRow,
       expensesRaw,
       latestLocationsRaw,
     ] = await Promise.all([
+      db
+        .from('tracking_orders')
+        .select([
+          'id',
+          'status',
+          'monto_total',
+          'invoiced_at',
+          'transport_started_at',
+          'sadev_completed_pushed_at',
+          'created_at',
+          'updated_at',
+          'claimed_by_user_id',
+          'admin_reaction',
+        ])
+        .whereRaw(`(${EFFECTIVE_AT_EXPR}) >= ?`, [sqlWindowStart])
+        .whereRaw(`(${EFFECTIVE_AT_EXPR}) <= ?`, [sqlWindowEnd]) as Promise<BoundedOrderRow[]>,
       TrackingOrder.query()
-        .preload('items')
+        .whereIn('status', [0, 1])
         .preload('vehicle')
         .preload('claimedByUser')
         .orderBy('updatedAt', 'desc'),
@@ -83,9 +140,54 @@ class AdminDashboardService {
       TrackingOrderLocation.query().orderBy('recordedAt', 'desc').limit(300),
     ])
 
+    // Consultar totales de ítems en SQL solo para los pedidos sin monto_total directo
+    const zeroMontoIds = new Set<number>()
+    for (const r of boundedOrderRows) {
+      if (!(Number(r.monto_total ?? 0) > 0)) zeroMontoIds.add(Number(r.id))
+    }
+    for (const o of activeOrdersAll) {
+      if (!(Number(o.montoTotal ?? 0) > 0)) zeroMontoIds.add(Number(o.id))
+    }
+
+    const activeShiftIds = activeShiftsRaw.map((s) => s.id)
+    const leaderboardUserIds = Array.from(
+      new Set(
+        boundedOrderRows
+          .map((r) => r.claimed_by_user_id)
+          .filter((id): id is number => id !== null && Number.isFinite(Number(id)))
+          .map(Number)
+      )
+    )
+
+    const [itemTotalsMap, shiftCountRows, leaderboardUsers] = await Promise.all([
+      fetchItemTotalsForIds(Array.from(zeroMontoIds)),
+      activeShiftIds.length
+        ? (db
+            .from('tracking_orders')
+            .whereIn('shift_id', activeShiftIds)
+            .whereIn('status', [1, 2])
+            .select('shift_id', 'status')
+            .count('* as total')
+            .groupBy('shift_id', 'status') as Promise<
+            Array<{ shift_id: number; status: number; total: number | string }>
+          >)
+        : Promise.resolve([]),
+      leaderboardUserIds.length
+        ? User.query().whereIn('id', leaderboardUserIds).select(['id', 'fullName', 'email'])
+        : Promise.resolve([]),
+    ])
+
+    const userById = new Map(leaderboardUsers.map((u) => [Number(u.id), u]))
+
+    const rowMonetaryValue = (id: number, montoTotal: number | string | null) => {
+      const direct = Number(montoTotal ?? 0)
+      if (Number.isFinite(direct) && direct > 0) return direct
+      return itemTotalsMap.get(Number(id)) ?? 0
+    }
+
     // Orders inside selected KPI period
-    const ordersInRange = allOrders.filter((o) => {
-      const at = orderEffectiveAt(o)
+    const ordersInRange = boundedOrderRows.filter((r) => {
+      const at = effectiveAtFromRow(r)
       return at !== null && at >= from && at <= to
     })
 
@@ -95,13 +197,15 @@ class AdminDashboardService {
     const deliveredOrdersList = ordersInRange.filter((o) => Number(o.status) === 2)
     const deliveredOrders = deliveredOrdersList.length
     const cancelledOrders = ordersInRange.filter((o) => Number(o.status) === 3).length
-    const completionRatePct =
-      totalOrders > 0 ? round1((deliveredOrders / totalOrders) * 100) : 0
+    const completionRatePct = totalOrders > 0 ? round1((deliveredOrders / totalOrders) * 100) : 0
 
     const deliveryMinutes: number[] = []
     for (const o of deliveredOrdersList) {
-      const end = deliveredAt(o)
-      const start = o.invoicedAt ?? o.transportStartedAt ?? o.createdAt
+      const end = deliveredAtFromRow(o)
+      const start =
+        parseSqlDate(o.invoiced_at) ??
+        parseSqlDate(o.transport_started_at) ??
+        parseSqlDate(o.created_at)
       if (start && end && end >= start) {
         const diff = end.diff(start, 'minutes').minutes
         if (Number.isFinite(diff) && diff >= 0 && diff <= 10080) {
@@ -115,18 +219,16 @@ class AdminDashboardService {
         : null
 
     const totalOrderValue = round2(
-      ordersInRange.reduce((sum, o) => sum + orderMonetaryValue(o), 0)
+      ordersInRange.reduce((sum, o) => sum + rowMonetaryValue(o.id, o.monto_total), 0)
     )
     const expensesInRange = expensesRaw.filter((e) => e.expenseDate >= from && e.expenseDate <= to)
-    const totalExpenses = round2(
-      expensesInRange.reduce((sum, e) => sum + Number(e.amount ?? 0), 0)
-    )
+    const totalExpenses = round2(expensesInRange.reduce((sum, e) => sum + Number(e.amount ?? 0), 0))
     const expenseRatioPct =
       totalOrderValue > 0 ? round1((totalExpenses / totalOrderValue) * 100) : 0
     const netEvaluation = round2(totalOrderValue - totalExpenses)
 
     const negativeReactionsCount = ordersInRange.filter(
-      (o) => o.adminReaction !== null && NEGATIVE_REACTIONS.includes(o.adminReaction)
+      (o) => o.admin_reaction !== null && NEGATIVE_REACTIONS.includes(o.admin_reaction)
     ).length
 
     const activeDriverIds = new Set(activeShiftsRaw.map((s) => s.userId))
@@ -158,7 +260,6 @@ class AdminDashboardService {
     }
 
     // Active orders for the live fleet map (status 0 or 1, regardless of period)
-    const activeOrdersAll = allOrders.filter((o) => Number(o.status) === 0 || Number(o.status) === 1)
     const liveMapItems = activeOrdersAll.map((o) => {
       const loc = locByOrderId.get(o.id) ?? locByDoc.get(o.numeroDocumento) ?? null
       const start = o.invoicedAt ?? o.createdAt
@@ -170,7 +271,7 @@ class AdminDashboardService {
         numeroDocumento: o.numeroDocumento,
         status: Number(o.status),
         customerName: o.customerName,
-        montoTotal: round2(orderMonetaryValue(o)),
+        montoTotal: round2(rowMonetaryValue(o.id, o.montoTotal)),
         destinationAddress: o.destinationAddress,
         destinationLat: o.destinationLat !== null ? Number(o.destinationLat) : null,
         destinationLng: o.destinationLng !== null ? Number(o.destinationLng) : null,
@@ -188,16 +289,14 @@ class AdminDashboardService {
       }
     })
 
-    // Active shifts with fuel & delivered count
+    // Active shifts with fuel & delivered count (agregado por SQL)
     const shiftDeliveredMap = new Map<number, number>()
     const shiftInProgressMap = new Map<number, number>()
-    for (const o of allOrders) {
-      if (!o.shiftId) continue
-      if (Number(o.status) === 2) {
-        shiftDeliveredMap.set(o.shiftId, (shiftDeliveredMap.get(o.shiftId) ?? 0) + 1)
-      } else if (Number(o.status) === 1) {
-        shiftInProgressMap.set(o.shiftId, (shiftInProgressMap.get(o.shiftId) ?? 0) + 1)
-      }
+    for (const r of shiftCountRows) {
+      const sid = Number(r.shift_id)
+      const cnt = Number(r.total ?? 0)
+      if (Number(r.status) === 2) shiftDeliveredMap.set(sid, cnt)
+      else if (Number(r.status) === 1) shiftInProgressMap.set(sid, cnt)
     }
 
     const activeShifts = activeShiftsRaw.map((s) => {
@@ -309,14 +408,14 @@ class AdminDashboardService {
       })
     }
 
-    for (const o of allOrders) {
-      const at = orderEffectiveAt(o)
+    for (const o of boundedOrderRows) {
+      const at = effectiveAtFromRow(o)
       if (!at || at < seriesStart || at > to) continue
       const bucket = seriesBuckets.get(at.toFormat('yyyy-MM-dd'))
       if (!bucket) continue
       bucket.ordersCount += 1
       if (Number(o.status) === 2) bucket.deliveredCount += 1
-      bucket.orderValue = round2(bucket.orderValue + orderMonetaryValue(o))
+      bucket.orderValue = round2(bucket.orderValue + rowMonetaryValue(o.id, o.monto_total))
     }
 
     for (const e of expensesRaw) {
@@ -345,14 +444,15 @@ class AdminDashboardService {
     >()
 
     for (const o of ordersInRange) {
-      if (!o.claimedByUserId) continue
-      const uid = Number(o.claimedByUserId)
+      if (!o.claimed_by_user_id) continue
+      const uid = Number(o.claimed_by_user_id)
       let row = driverAcc.get(uid)
       if (!row) {
+        const u = userById.get(uid)
         row = {
           userId: uid,
-          fullName: o.claimedByUser?.fullName ?? o.claimedByUser?.email ?? `Usuario #${uid}`,
-          email: o.claimedByUser?.email ?? '',
+          fullName: u?.fullName ?? u?.email ?? `Usuario #${uid}`,
+          email: u?.email ?? '',
           deliveriesCount: 0,
           inProgressCount: 0,
           totalOrderValue: 0,
@@ -364,8 +464,11 @@ class AdminDashboardService {
       }
       if (Number(o.status) === 2) {
         row.deliveriesCount += 1
-        const end = deliveredAt(o)
-        const start = o.invoicedAt ?? o.transportStartedAt ?? o.createdAt
+        const end = deliveredAtFromRow(o)
+        const start =
+          parseSqlDate(o.invoiced_at) ??
+          parseSqlDate(o.transport_started_at) ??
+          parseSqlDate(o.created_at)
         if (start && end && end >= start) {
           const diff = end.diff(start, 'minutes').minutes
           if (Number.isFinite(diff) && diff >= 0 && diff <= 10080) row.minutes.push(diff)
@@ -373,10 +476,10 @@ class AdminDashboardService {
       } else if (Number(o.status) === 1) {
         row.inProgressCount += 1
       }
-      row.totalOrderValue = round2(row.totalOrderValue + orderMonetaryValue(o))
-      if (o.adminReaction) {
-        if (POSITIVE_REACTIONS.includes(o.adminReaction)) row.positiveReactions += 1
-        else if (NEGATIVE_REACTIONS.includes(o.adminReaction)) row.negativeReactions += 1
+      row.totalOrderValue = round2(row.totalOrderValue + rowMonetaryValue(o.id, o.monto_total))
+      if (o.admin_reaction) {
+        if (POSITIVE_REACTIONS.includes(o.admin_reaction)) row.positiveReactions += 1
+        else if (NEGATIVE_REACTIONS.includes(o.admin_reaction)) row.negativeReactions += 1
       }
     }
 
@@ -395,7 +498,9 @@ class AdminDashboardService {
         positiveReactions: d.positiveReactions,
         negativeReactions: d.negativeReactions,
       }))
-      .sort((a, b) => b.deliveriesCount - a.deliveriesCount || b.totalOrderValue - a.totalOrderValue)
+      .sort(
+        (a, b) => b.deliveriesCount - a.deliveriesCount || b.totalOrderValue - a.totalOrderValue
+      )
       .slice(0, 8)
 
     return {

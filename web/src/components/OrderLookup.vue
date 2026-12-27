@@ -78,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { api, apiErrorMessage, fmtCurrency } from 'src/services/api'
@@ -94,7 +94,7 @@ const props = withDefaults(
   {
     variant: 'topbar',
     modelValue: '',
-    placeholder: 'Código, factura, hash o pegar enlace /track/...',
+    placeholder: 'Código, factura o pegar enlace /track/...',
   },
 )
 const emit = defineEmits<{ (e: 'update:modelValue', v: string): void }>()
@@ -110,6 +110,24 @@ const panelOpen = ref(false)
 const notFound = ref(false)
 const activeIdx = ref(0)
 const mobileOpen = ref(false)
+const lastFetchedQuery = ref('')
+
+watch(
+  () => props.modelValue,
+  (val) => {
+    const next = val ?? ''
+    if (next !== text.value) {
+      text.value = next
+      if (!next.trim()) {
+        results.value = []
+        panelOpen.value = false
+        notFound.value = false
+        activeIdx.value = 0
+        lastFetchedQuery.value = ''
+      }
+    }
+  },
+)
 
 function amountOf(o: Order) {
   const direct = Number(o.montoTotal ?? 0)
@@ -120,14 +138,27 @@ function amountOf(o: Order) {
 
 function onInput() {
   emit('update:modelValue', text.value)
-  if (!text.value.trim()) {
+  const trimmed = text.value.trim()
+  if (!trimmed) {
+    results.value = []
     panelOpen.value = false
     notFound.value = false
+    activeIdx.value = 0
+    lastFetchedQuery.value = ''
+    return
+  }
+  if (trimmed !== lastFetchedQuery.value) {
+    panelOpen.value = false
+    notFound.value = false
+    activeIdx.value = 0
   }
 }
 
 function onFocus() {
-  if (results.value.length || notFound.value) panelOpen.value = true
+  const trimmed = text.value.trim()
+  if (trimmed && trimmed === lastFetchedQuery.value && (results.value.length || notFound.value)) {
+    panelOpen.value = true
+  }
 }
 
 async function openMobile() {
@@ -147,6 +178,8 @@ function clear() {
   results.value = []
   panelOpen.value = false
   notFound.value = false
+  activeIdx.value = 0
+  lastFetchedQuery.value = ''
   inputEl.value?.focus()
 }
 
@@ -162,19 +195,25 @@ async function go(o: Order) {
 }
 
 async function submit() {
+  if (loading.value) return
+  const q = text.value.trim()
+  if (!q) return
+
   const picked = results.value[activeIdx.value]
-  if (panelOpen.value && picked && activeIdx.value > 0) {
+  if (panelOpen.value && picked && activeIdx.value > 0 && q === lastFetchedQuery.value) {
     await go(picked)
     return
   }
-  const q = text.value.trim()
-  if (!q) return
+
   loading.value = true
   notFound.value = false
   try {
-    const { data } = await api.get('/tracking-orders/lookup', { params: { q } })
+    const { data } = await api.post('/tracking-orders/lookup', { q })
+    // Si el usuario modificó el texto mientras la petición estaba en vuelo, descartar resultado obsoleto.
+    if (text.value.trim() !== q) return
     const exact = (data?.exactMatch ?? null) as Order | null
     const matches = (data?.matches ?? []) as Order[]
+    lastFetchedQuery.value = q
     results.value = matches
     activeIdx.value = 0
     if (exact) {

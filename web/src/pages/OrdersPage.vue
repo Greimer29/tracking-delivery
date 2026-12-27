@@ -162,7 +162,7 @@
       <!-- Barra de filtros clásica para conductores -->
       <div v-else class="row q-col-gutter-sm q-mb-md items-center">
         <div class="col-12 col-sm-6">
-          <OrderLookup v-model="search" variant="inline" />
+          <OrderLookup v-model="search" variant="inline" placeholder="Código de pedido o factura" />
         </div>
         <q-btn-toggle
           v-model="filter"
@@ -311,6 +311,7 @@
                     <q-icon name="map" size="16px" />
                   </router-link>
                   <button
+                    v-if="props.row.status !== 2 && props.row.status !== 3"
                     type="button"
                     class="orders-icon-btn"
                     title="Reasignar chofer o vehículo"
@@ -634,8 +635,13 @@ function orderAmount(order: Order): number {
   return 0
 }
 
+function looksLikeTrackingLinkOrToken(s: string) {
+  return /\/?track\/|^v\d+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/i.test(s)
+}
+
 const filtered = computed(() => {
-  const q = (search.value || '').trim().toLowerCase()
+  const rawQ = (search.value || '').trim()
+  const q = looksLikeTrackingLinkOrToken(rawQ) ? '' : rawQ.toLowerCase()
   const fromTs = dateFrom.value ? new Date(`${dateFrom.value}T00:00:00`).getTime() : null
   const toTs = dateTo.value ? new Date(`${dateTo.value}T23:59:59.999`).getTime() : null
 

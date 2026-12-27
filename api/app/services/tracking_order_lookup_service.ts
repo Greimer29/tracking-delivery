@@ -1,5 +1,6 @@
 import TrackingOrder from '#models/tracking_order'
 import TrackingPublicToken from '#models/tracking_public_token'
+import { USER_ROLES } from '#models/user'
 import publicTokenService from '#services/public_token_service'
 import { enrichOrderListRows } from '#services/tracking_order_transport_meta_service'
 import type { HttpContext } from '@adonisjs/core/http'
@@ -7,14 +8,15 @@ import { DateTime } from 'luxon'
 
 const MAX_MATCHES = 15
 
-export type LookupKind = 'empty' | 'tracking_url' | 'tracking_token' | 'token_hash' | 'code_or_customer'
+export type LookupKind =
+  'empty' | 'tracking_url' | 'tracking_token' | 'code_or_customer' | 'code_only'
 
 /**
  * Extrae el token de un enlace pegado:
  *   http://localhost:8080/track/<token>
  *   https://dominio/#/track/<token>?x=1
  *   /api/v1/public/track/<token>/location
- * También acepta el token o hash "pelado".
+ * También acepta el token "pelado".
  */
 export function parseLookupInput(raw: string): { value: string; fromUrl: boolean } {
   let s = String(raw ?? '').trim()
@@ -37,15 +39,35 @@ function looksLikePublicToken(s: string) {
   return /^v\d+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(s)
 }
 
-function looksLikeSha256(s: string) {
-  return /^[a-f0-9]{64}$/i.test(s)
-}
-
 export function escapeLike(s: string) {
   return s.replace(/[\\%_]/g, (c) => '\\' + c)
 }
 
-async function loadOrders(ids: number[]) {
+function projectDriverOrder(order: Record<string, unknown>): Record<string, unknown> {
+  const vehicle = order.vehicle as Record<string, unknown> | null | undefined
+  return {
+    id: order.id,
+    numeroDocumento: order.numeroDocumento,
+    status: order.status,
+    source: order.source,
+    customerName: order.customerName,
+    destinationAddress: order.destinationAddress,
+    montoTotal: order.montoTotal,
+    claimedByUserId: order.claimedByUserId,
+    vehicleId: order.vehicleId,
+    invoicedAt: order.invoicedAt,
+    createdAt: order.createdAt,
+    vehicle: vehicle
+      ? {
+          id: vehicle.id,
+          code: vehicle.code,
+          name: vehicle.name,
+        }
+      : null,
+  }
+}
+
+async function loadManagerOrders(ids: number[]) {
   if (!ids.length) return [] as Record<string, unknown>[]
   const rows = await TrackingOrder.query()
     .whereIn('id', ids)
@@ -58,11 +80,23 @@ async function loadOrders(ids: number[]) {
   return ids.map((id) => byId.get(id)).filter((r): r is Record<string, unknown> => Boolean(r))
 }
 
+async function loadDriverOrders(ids: number[]) {
+  if (!ids.length) return [] as Record<string, unknown>[]
+  const rows = await TrackingOrder.query().whereIn('id', ids).preload('vehicle')
+  const byId = new Map(
+    rows.map((r) => [Number(r.id), projectDriverOrder(r.serialize() as Record<string, unknown>)])
+  )
+  return ids.map((id) => byId.get(id)).filter((r): r is Record<string, unknown> => Boolean(r))
+}
+
 class TrackingOrderLookupService {
   /**
-   * GET /tracking-orders/lookup?q=...
-   * Busca en TODA la tabla tracking_orders por enlace /track/<token>, token público,
-   * hash SHA-256 del token, código/factura (exacto o parcial) o nombre de cliente.
+   * POST /api/v1/tracking-orders/lookup  (JSON body: { q: string })
+   * - Admin / Supervisor: busca en todos los pedidos por código/factura, cliente,
+   *   descripción, dirección o enlace/token público ACTIVO (vigente y no revocado).
+   * - Repartidor: restringido a sus propios pedidos o la cola pendiente sin asignar
+   *   (status = 0 y claimed_by_user_id IS NULL), SOLO por código/factura y con
+   *   proyección mínima segura.
    */
   async lookup({ auth, request, response }: HttpContext) {
     const user = auth.getUserOrFail()
@@ -70,12 +104,18 @@ class TrackingOrderLookupService {
       return response.forbidden({ message: 'Cuenta no aprobada' })
     }
 
-    const raw = String(request.input('q', '') ?? '')
+    const isManager = user.role === USER_ROLES.ADMIN || user.role === USER_ROLES.SUPERVISOR
+    const isDriver = user.role === USER_ROLES.DRIVER
+    if (!isManager && !isDriver) {
+      return response.forbidden({ message: 'Rol no autorizado' })
+    }
+
+    const body = (request.body() ?? {}) as Record<string, unknown>
+    const raw = typeof body.q === 'string' ? body.q : ''
     const { value, fromUrl } = parseLookupInput(raw)
 
     if (!value) {
       return response.ok({
-        query: raw,
         kind: 'empty' as LookupKind,
         exactMatch: null,
         matches: [],
@@ -83,55 +123,107 @@ class TrackingOrderLookupService {
       })
     }
 
-    let kind: LookupKind = 'code_or_customer'
-    let tokenOrderId: number | null = null
-    let tokenState: 'active' | 'revoked' | 'expired' | 'unknown' | null = null
+    const isTokenLike = looksLikePublicToken(value) || fromUrl
 
-    const stateOf = (record: TrackingPublicToken) =>
-      record.revokedAt ? 'revoked' : record.expiresAt.toMillis() <= Date.now() ? 'expired' : 'active'
+    // Repartidores: solo búsqueda por código en sus pedidos o pendientes sin asignar.
+    if (isDriver) {
+      if (isTokenLike) {
+        return response.ok({
+          kind: 'code_only' as LookupKind,
+          exactMatch: null,
+          matches: [],
+          serverTime: DateTime.utc().toISO(),
+        })
+      }
 
-    if (looksLikePublicToken(value) || fromUrl) {
-      kind = fromUrl ? 'tracking_url' : 'tracking_token'
-      const record = await TrackingPublicToken.query()
-        .where('tokenHash', publicTokenService.hashToken(value))
-        .first()
-      if (record) {
-        tokenOrderId = Number(record.orderId)
-        tokenState = stateOf(record)
-      } else {
-        // Token auténtico pero sin fila: intentar descifrar para obtener el pedido.
-        try {
-          const payload = publicTokenService.decryptToken(value)
-          tokenOrderId = Number(payload.orderId)
-          tokenState = 'unknown'
-        } catch {
-          tokenOrderId = null
-        }
+      const orderedIds: number[] = []
+      const push = (id: number) => {
+        if (Number.isFinite(id) && !orderedIds.includes(id)) orderedIds.push(id)
       }
-    } else if (looksLikeSha256(value)) {
-      kind = 'token_hash'
-      const record = await TrackingPublicToken.query().where('tokenHash', value.toLowerCase()).first()
-      if (record) {
-        tokenOrderId = Number(record.orderId)
-        tokenState = stateOf(record)
+      let exactId: number | null = null
+
+      const like = '%' + escapeLike(value) + '%'
+      const upper = value.toUpperCase()
+
+      const exactRows = await TrackingOrder.query()
+        .where((b) => {
+          b.where('claimedByUserId', user.id).orWhere((p) => {
+            p.where('status', 0).whereNull('claimedByUserId')
+          })
+        })
+        .whereRaw('UPPER(numero_documento) = ?', [upper])
+        .orderBy('id', 'desc')
+        .limit(MAX_MATCHES)
+      for (const r of exactRows) {
+        push(r.id)
+        if (exactId === null) exactId = r.id
       }
+
+      if (orderedIds.length < MAX_MATCHES) {
+        const prefixRows = await TrackingOrder.query()
+          .where((b) => {
+            b.where('claimedByUserId', user.id).orWhere((p) => {
+              p.where('status', 0).whereNull('claimedByUserId')
+            })
+          })
+          .whereRaw('numero_documento LIKE ?', [escapeLike(value) + '%'])
+          .orderBy('id', 'desc')
+          .limit(MAX_MATCHES)
+        for (const r of prefixRows) push(r.id)
+
+        const containsRows = await TrackingOrder.query()
+          .where((b) => {
+            b.where('claimedByUserId', user.id).orWhere((p) => {
+              p.where('status', 0).whereNull('claimedByUserId')
+            })
+          })
+          .whereRaw('numero_documento LIKE ?', [like])
+          .orderBy('id', 'desc')
+          .limit(MAX_MATCHES)
+        for (const r of containsRows) push(r.id)
+      }
+
+      if (exactId === null && orderedIds.length === 1) {
+        exactId = orderedIds[0]
+      }
+
+      const matches = await loadDriverOrders(orderedIds.slice(0, MAX_MATCHES))
+      const exactMatch =
+        exactId !== null ? (matches.find((m) => Number(m.id) === exactId) ?? null) : null
+
+      return response.ok({
+        kind: 'code_only' as LookupKind,
+        exactMatch,
+        matches,
+        serverTime: DateTime.utc().toISO(),
+      })
     }
 
+    // Admin / Supervisor
+    let kind: LookupKind = 'code_or_customer'
     const orderedIds: number[] = []
     const push = (id: number) => {
       if (Number.isFinite(id) && !orderedIds.includes(id)) orderedIds.push(id)
     }
     let exactId: number | null = null
 
-    if (tokenOrderId) {
-      push(tokenOrderId)
-      exactId = tokenOrderId
-    }
+    if (isTokenLike) {
+      kind = fromUrl ? 'tracking_url' : 'tracking_token'
+      const record = await TrackingPublicToken.query()
+        .where('tokenHash', publicTokenService.hashToken(value))
+        .first()
 
-    const isTokenQuery = kind !== 'code_or_customer'
+      // Solo se resuelve si existe la fila en BD y está activa (no revocada y no expirada).
+      // Nunca se hace fallback por descifrado ni se devuelven pedidos de tokens revocados/expirados.
+      const isActive =
+        record !== null && record.revokedAt === null && record.expiresAt.toMillis() > Date.now()
 
-    // Si era un enlace/token/hash que no resolvió, no buscamos por texto con ese valor.
-    if (!isTokenQuery) {
+      if (isActive) {
+        const orderId = Number(record.orderId)
+        push(orderId)
+        exactId = orderId
+      }
+    } else {
       const like = '%' + escapeLike(value) + '%'
       const upper = value.toUpperCase()
 
@@ -142,7 +234,7 @@ class TrackingOrderLookupService {
         .limit(MAX_MATCHES)
       for (const r of exactRows) {
         push(r.id)
-        if (exactId == null) exactId = r.id
+        if (exactId === null) exactId = r.id
       }
 
       // 2) Código por prefijo o contenido (p. ej. sufijo "21BC6A")
@@ -172,21 +264,18 @@ class TrackingOrderLookupService {
           .limit(MAX_MATCHES)
         for (const r of textRows) push(r.id)
       }
+
+      if (exactId === null && orderedIds.length === 1) {
+        exactId = orderedIds[0]
+      }
     }
 
-    // Un único resultado por sufijo/cliente se considera ubicado.
-    if (exactId == null && orderedIds.length === 1 && !isTokenQuery) {
-      exactId = orderedIds[0]
-    }
-
-    const matches = await loadOrders(orderedIds.slice(0, MAX_MATCHES))
-    const exactMatch = exactId != null ? (matches.find((m) => Number(m.id) === exactId) ?? null) : null
+    const matches = await loadManagerOrders(orderedIds.slice(0, MAX_MATCHES))
+    const exactMatch =
+      exactId !== null ? (matches.find((m) => Number(m.id) === exactId) ?? null) : null
 
     return response.ok({
-      query: raw,
-      normalized: value,
       kind,
-      tokenState,
       exactMatch,
       matches,
       serverTime: DateTime.utc().toISO(),
